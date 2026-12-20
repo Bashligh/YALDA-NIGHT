@@ -34,14 +34,14 @@ export const CONFIG = {
       name: 'انجمن علمی دانشجویی آینده',
       subtitle: '',
       dir: 'rtl',
-      logo: '',
+      logo: 'ASA.png',
     },
     astronomy: {
       enabled: true,
       name: 'کانون نجوم',
       subtitle: '',
       dir: 'rtl',
-      logo: '',
+      logo: 'astronomy.png',
     },
     davat: {
       enabled: true,
