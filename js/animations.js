@@ -31,7 +31,6 @@ export function createStory({ reducedMotion = false } = {}) {
     s5: $('[data-copy="scene-5"]'),
   };
   const finalParts = {
-    kicker: $('[data-copy="scene-5"] .kicker'),
     blessing: $('.blessing'),
     greeting: $('.greeting'),
     brands: $('#brands'),
@@ -115,12 +114,6 @@ export function createStory({ reducedMotion = false } = {}) {
 
   // The final sentence waits until the sun is clearly above the horizon.
   timeline
-    .fromTo(
-      finalParts.kicker,
-      { autoAlpha: 0, y: 14 },
-      { autoAlpha: 1, y: 0, duration: 2.8, ease: 'power2.out', immediateRender: true },
-      87.4
-    )
     .fromTo(
       finalParts.blessing,
       { autoAlpha: 0, y: 18 },
