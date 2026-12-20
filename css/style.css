@@ -1,5 +1,5 @@
 /* ==========================================================================
-   از دانه‌ای تا ستاره‌ای — YALDA 1405
+   فراتر از بلندترین شب — YALDA 1405
    Design system, layout, typography, responsive rules and UI states.
    ========================================================================== */
 
@@ -65,8 +65,9 @@ html {
   padding: 0;
   background: var(--ink);
   color-scheme: dark;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(233, 199, 143, 0.3) var(--ink);
+  /* Native scrolling stays fully available; only the visible bar is hidden. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -109,14 +110,9 @@ button {
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--ink);
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(233, 199, 143, 0.28);
-  border-radius: 6px;
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 img,
@@ -318,18 +314,30 @@ body.is-started .story::before {
   width: min(42vw, 650px);
 }
 
-/* ---------- Opening composition (first frame of the scroll story) ---------- */
+/* ---------- Opening composition (first frame of the scroll story) ----------
+   Editorial layout: the title block sits in the upper-left of the frame,
+   the collaborators line anchors the bottom, and the night sky + fruit
+   keep the right side open for depth. */
 .scene-copy--0 {
-  width: min(48vw, 660px);
+  align-items: stretch;
+  width: min(42vw, 560px);
 }
 
 .opening .scene-copy__inner {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-top: clamp(112px, 17vh, 190px);
+  padding-bottom: clamp(96px, 15vh, 150px);
   padding-right: clamp(4px, 1vw, 18px);
 }
 
 .opening__kicker {
-  margin: 0 0 clamp(12px, 2vh, 20px);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 clamp(14px, 2vh, 22px);
   font-size: clamp(0.74rem, 0.9vw, 0.9rem);
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -337,11 +345,20 @@ body.is-started .story::before {
   text-shadow: 0 2px 18px rgba(2, 3, 12, 0.85);
 }
 
+.opening__latin {
+  margin: 0 0 clamp(10px, 1.6vh, 16px);
+  font-size: clamp(0.62rem, 0.8vw, 0.78rem);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.44em;
+  color: rgba(233, 199, 143, 0.66);
+}
+
 .opening__title {
   margin: 0;
-  font-size: clamp(2.6rem, 5vw, 4.8rem);
+  font-size: clamp(2.9rem, 5.4vw, 5.3rem);
   font-weight: 700;
-  line-height: 1.32;
+  line-height: 1.28;
   letter-spacing: -0.02em;
   color: #faf2ea;
   text-shadow: 0 14px 60px rgba(0, 0, 0, 0.45);
@@ -360,28 +377,44 @@ body.is-started .story::before {
   filter: drop-shadow(0 12px 42px rgba(238, 180, 110, 0.18));
 }
 
-.opening__latin {
-  margin: clamp(12px, 1.8vh, 18px) 0 0;
-  padding-right: 0.4em;
-  font-size: clamp(0.66rem, 0.84vw, 0.8rem);
-  font-weight: 500;
+.opening__concept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: clamp(16px, 2.2vh, 24px) 0 0;
   line-height: 1.6;
-  letter-spacing: 0.42em;
-  color: rgba(233, 199, 143, 0.72);
+}
+
+.opening__concept-fa {
+  font-size: clamp(0.9rem, 1.16vw, 1.08rem);
+  font-weight: 600;
+  color: var(--gold-bright);
+  text-shadow: 0 2px 18px rgba(2, 3, 12, 0.8);
+}
+
+.opening__concept-en {
+  padding-right: 13px;
+  border-right: 1px solid rgba(233, 199, 143, 0.34);
+  font-size: clamp(0.6rem, 0.76vw, 0.72rem);
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  color: rgba(233, 199, 143, 0.62);
 }
 
 .opening__lead {
   max-width: 26em;
-  margin: clamp(14px, 2.2vh, 22px) 0 clamp(16px, 2.4vh, 24px);
-  font-size: clamp(0.96rem, 1.2vw, 1.12rem);
+  margin: clamp(16px, 2.4vh, 26px) 0 0;
+  font-size: clamp(0.98rem, 1.22vw, 1.14rem);
   font-weight: 400;
-  line-height: 2;
-  color: rgba(246, 238, 230, 0.82);
+  line-height: 2.05;
+  color: rgba(246, 238, 230, 0.84);
 }
 
 .opening__credit {
   max-width: 30em;
-  margin: 0;
+  margin: auto 0 0;
+  padding-top: 24px;
   font-size: clamp(0.66rem, 0.8vw, 0.76rem);
   font-weight: 400;
   line-height: 1.9;
@@ -826,22 +859,23 @@ body.is-started .progress-rail {
 /* ---------- Scene 5: greeting & branding ---------- */
 .blessing {
   margin: 0 0 clamp(12px, 1.8vh, 20px);
-  font-size: clamp(1.18rem, 1.88vw, 2rem);
-  font-weight: 500;
-  line-height: 2;
-  color: #f8ede4;
+  font-size: clamp(1.52rem, 3vw, 3.2rem);
+  font-weight: 700;
+  line-height: 1.8;
+  letter-spacing: -0.01em;
+  color: #fdf4ea;
+  text-wrap: balance;
   text-shadow:
-    0 2px 24px rgba(6, 4, 12, 0.9),
+    0 2px 26px rgba(6, 4, 12, 0.92),
     0 0 60px rgba(20, 8, 16, 0.6);
 }
 
 .greeting {
   margin: 0 0 clamp(18px, 2.6vh, 28px);
-  font-size: clamp(2rem, 3.5vw, 3.95rem);
-  font-weight: 700;
-  line-height: 1.5;
-  letter-spacing: -0.01em;
-  text-shadow: 0 10px 40px rgba(8, 4, 12, 0.55);
+  font-size: clamp(1.12rem, 1.65vw, 1.72rem);
+  font-weight: 500;
+  line-height: 1.6;
+  text-shadow: 0 8px 30px rgba(8, 4, 12, 0.5);
 }
 
 .greeting__text {
@@ -1518,10 +1552,10 @@ body.is-started .progress-rail {
     font-size: 0.72rem;
   }
 
-  /* Opening on mobile: title over the forming fruit, centred and airy */
+  /* Opening on mobile: compact column under the forming fruit */
   .scene-copy--0 {
     top: auto;
-    bottom: calc(max(11vh, env(safe-area-inset-bottom) + 64px));
+    bottom: calc(max(9vh, env(safe-area-inset-bottom) + 56px));
     left: 20px;
     right: 20px;
     width: auto;
@@ -1530,38 +1564,59 @@ body.is-started .progress-rail {
   }
 
   .opening .scene-copy__inner {
-    padding-right: 0;
+    display: block;
+    height: auto;
+    padding: 0;
     text-align: center;
   }
 
   .opening__kicker {
+    justify-content: center;
     margin-bottom: 10px;
     font-size: 0.74rem;
   }
 
-  .opening__title {
-    font-size: clamp(2.5rem, 12.5vw, 4rem);
-    line-height: 1.3;
+  .opening__latin {
+    margin-bottom: 8px;
+    padding-right: 0.32em;
+    font-size: 0.6rem;
+    letter-spacing: 0.32em;
   }
 
-  .opening__latin {
-    padding-right: 0.36em;
-    font-size: 0.62rem;
-    letter-spacing: 0.34em;
+  .opening__title {
+    font-size: clamp(2.35rem, 11.6vw, 3.7rem);
+    line-height: 1.28;
+  }
+
+  .opening__concept {
+    justify-content: center;
+    gap: 9px;
+    margin-top: 12px;
+  }
+
+  .opening__concept-fa {
+    font-size: 0.86rem;
+  }
+
+  .opening__concept-en {
+    padding-right: 9px;
+    font-size: 0.56rem;
+    letter-spacing: 0.22em;
   }
 
   .opening__lead {
-    max-width: 20em;
-    margin: 12px auto 14px;
-    font-size: 0.94rem;
+    max-width: 22em;
+    margin: 12px auto 0;
+    font-size: 0.92rem;
     line-height: 1.95;
   }
 
   .opening__credit {
     max-width: 22em;
-    margin: 0 auto;
-    font-size: 0.66rem;
-    line-height: 1.85;
+    margin: 14px auto 0;
+    padding-top: 0;
+    font-size: 0.64rem;
+    line-height: 1.8;
   }
 
   /* Sunrise on mobile: keep horizon and sun inside the viewport, above copy */
@@ -1601,14 +1656,14 @@ body.is-started .progress-rail {
 
   .blessing {
     margin-bottom: 8px;
-    font-size: clamp(0.98rem, 3.95vw, 1.34rem);
-    line-height: 1.95;
+    font-size: clamp(1.34rem, 5.4vw, 1.85rem);
+    line-height: 1.8;
   }
 
   .greeting {
-    margin-bottom: 13px;
-    font-size: clamp(1.62rem, 7vw, 2.5rem);
-    line-height: 1.45;
+    margin-bottom: 12px;
+    font-size: clamp(1rem, 4vw, 1.32rem);
+    line-height: 1.6;
   }
 
   .brands {
@@ -1840,6 +1895,11 @@ body.is-started .progress-rail {
   .brand__name {
     white-space: normal;
   }
+  /* Keep the sun and horizon above the taller final copy on narrow phones. */
+  .atmosphere__dawn {
+    --horizon: 53%;
+    --sun-size: clamp(108px, 31vw, 150px);
+  }
   .fortune-panel {
     padding-left: 17px;
     padding-right: 17px;
@@ -1891,14 +1951,14 @@ body.is-started .progress-rail {
 
   .blessing {
     margin-bottom: 6px;
-    font-size: clamp(0.9rem, 1.7vw, 1.18rem);
-    line-height: 1.85;
+    font-size: clamp(1.2rem, 2.6vw, 1.9rem);
+    line-height: 1.65;
   }
 
   .greeting {
     margin-bottom: 9px;
-    font-size: clamp(1.42rem, 3vw, 2.2rem);
-    line-height: 1.35;
+    font-size: clamp(0.9rem, 1.5vw, 1.15rem);
+    line-height: 1.5;
   }
 
   .brands {
@@ -1941,6 +2001,10 @@ body.is-started .progress-rail {
   .scene-copy--0 {
     left: 44px;
     width: min(43vw, 560px);
+  }
+  .opening .scene-copy__inner {
+    padding-top: 82px;
+    padding-bottom: 46px;
   }
   .opening__title {
     font-size: clamp(2rem, 4.8vw, 3.2rem);

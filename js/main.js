@@ -1,5 +1,5 @@
 /**
- * Boot + orchestration for «از دانه‌ای تا ستاره‌ای».
+ * Boot + orchestration for «فراتر از بلندترین شب».
  *
  * - picks the best renderer (WebGL first, Canvas 2D fallback)
  * - builds the GSAP ScrollTrigger story and the UI

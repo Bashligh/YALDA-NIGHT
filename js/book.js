@@ -99,6 +99,131 @@ function divider(ctx, cx, y, halfWidth, color) {
   ctx.restore();
 }
 
+/** Traditional Persian corner piece: bracket, floral scroll and bud. */
+function drawArabesqueCorner(ctx, x, y, sx, sy, s, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sx, sy);
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // outer bracket
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(0, s);
+  ctx.lineTo(0, s * 0.34);
+  ctx.quadraticCurveTo(0, 0, s * 0.34, 0);
+  ctx.lineTo(s, 0);
+  ctx.stroke();
+
+  // inner bracket
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.16, s * 0.74);
+  ctx.lineTo(s * 0.16, s * 0.4);
+  ctx.quadraticCurveTo(s * 0.16, s * 0.16, s * 0.4, s * 0.16);
+  ctx.lineTo(s * 0.74, s * 0.16);
+  ctx.stroke();
+  ctx.restore();
+
+  // floral scroll tendril
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.28, s * 0.74);
+  ctx.bezierCurveTo(s * 0.5, s * 0.72, s * 0.68, s * 0.56, s * 0.52, s * 0.43);
+  ctx.bezierCurveTo(s * 0.42, s * 0.35, s * 0.32, s * 0.46, s * 0.41, s * 0.53);
+  ctx.stroke();
+
+  // leaf
+  ctx.beginPath();
+  ctx.moveTo(s * 0.62, s * 0.3);
+  ctx.bezierCurveTo(s * 0.76, s * 0.17, s * 0.92, s * 0.24, s * 0.79, s * 0.41);
+  ctx.bezierCurveTo(s * 0.72, s * 0.38, s * 0.66, s * 0.34, s * 0.62, s * 0.3);
+  ctx.stroke();
+
+  // buds
+  sparkle(ctx, s * 0.41, s * 0.53, s * 0.042, color, 0.85);
+  sparkle(ctx, s * 0.28, s * 0.74, s * 0.034, color, 0.72);
+  ctx.restore();
+}
+
+/** Illuminated medallion (shamsa): lobed petals, star and rosette. */
+function drawShamsa(ctx, cx, cy, R, color, bright) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // dotted outer orbit
+  ctx.save();
+  ctx.setLineDash([3, 9]);
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 1.14, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+
+  // main ring and petal ring
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, TAU);
+  ctx.stroke();
+
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 16; i += 1) {
+    ctx.save();
+    ctx.rotate((i / 16) * TAU);
+    ctx.beginPath();
+    ctx.moveTo(R * 0.56, 0);
+    ctx.bezierCurveTo(R * 0.7, -R * 0.17, R * 0.9, -R * 0.12, R * 0.97, 0);
+    ctx.bezierCurveTo(R * 0.9, R * 0.12, R * 0.7, R * 0.17, R * 0.56, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // inner rings
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 0.54, 0, TAU);
+  ctx.stroke();
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 0.34, 0, TAU);
+  ctx.stroke();
+
+  // eight-point star
+  ctx.beginPath();
+  for (let i = 0; i < 16; i += 1) {
+    const rr = i % 2 === 0 ? R * 0.48 : R * 0.24;
+    const a = (i / 16) * TAU - Math.PI / 2;
+    const px = Math.cos(a) * rr;
+    const py = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // central rosette
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * TAU;
+    sparkle(ctx, Math.cos(a) * R * 0.15, Math.sin(a) * R * 0.15, R * 0.055, bright, 0.9);
+  }
+  sparkle(ctx, 0, 0, R * 0.12, bright, 0.95);
+  ctx.restore();
+}
+
 function drawPageFrame(ctx, ink) {
   ctx.save();
   ctx.strokeStyle = ink;
@@ -207,7 +332,7 @@ function createCoverTexture(THREE) {
     ctx.fill();
   }
 
-  // gold tooling: double frame + inner dotted border
+  // gold tooling: double frame, dotted inner borders, arabesque corners
   const gold = 'rgba(236,198,138,0.86)';
   ctx.save();
   ctx.strokeStyle = gold;
@@ -216,118 +341,98 @@ function createCoverTexture(THREE) {
   ctx.globalAlpha = 0.55;
   ctx.lineWidth = 1.6;
   ctx.strokeRect(52, 52, width - 104, height - 104);
+  ctx.globalAlpha = 0.32;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(62, 62, width - 124, height - 124);
   ctx.restore();
 
+  // small gold beads along the inner frame
   for (let i = 0; i < 46; i += 1) {
     const t = (i + 0.5) / 46;
-    const x = 68 + t * (width - 136);
-    [68, height - 68].forEach((y) => {
-      ctx.fillStyle = 'rgba(236,198,138,0.42)';
+    const x = 76 + t * (width - 152);
+    [76, height - 76].forEach((y) => {
+      ctx.fillStyle = 'rgba(236,198,138,0.4)';
       ctx.beginPath();
-      ctx.arc(x, y, 1.5, 0, TAU);
+      ctx.arc(x, y, 1.4, 0, TAU);
       ctx.fill();
     });
   }
   for (let i = 0; i < 58; i += 1) {
     const t = (i + 0.5) / 58;
-    const y = 68 + t * (height - 136);
-    [68, width - 68].forEach((x) => {
-      ctx.fillStyle = 'rgba(236,198,138,0.42)';
+    const y = 76 + t * (height - 152);
+    [76, width - 76].forEach((x) => {
+      ctx.fillStyle = 'rgba(236,198,138,0.4)';
       ctx.beginPath();
-      ctx.arc(x, y, 1.5, 0, TAU);
+      ctx.arc(x, y, 1.4, 0, TAU);
       ctx.fill();
     });
   }
 
-  [
-    [86, 86],
-    [width - 86, 86],
-    [86, height - 86],
-    [width - 86, height - 86],
-  ].forEach(([x, y]) => sparkle(ctx, x, y, 14, '#f1d29d', 0.84));
+  // arabesque corner pieces
+  const cornerGold = 'rgba(240,203,146,0.82)';
+  drawArabesqueCorner(ctx, 78, 78, 1, 1, 148, cornerGold);
+  drawArabesqueCorner(ctx, width - 78, 78, -1, 1, 148, cornerGold);
+  drawArabesqueCorner(ctx, 78, height - 78, 1, -1, 148, cornerGold);
+  drawArabesqueCorner(ctx, width - 78, height - 78, -1, -1, 148, cornerGold);
+
+  // side medallions on the vertical axis
+  const sideY = height * 0.5;
+  [80, width - 80].forEach((mx) => {
+    sparkle(ctx, mx, sideY, 11, 'rgba(240,203,146,0.86)', 0.9);
+    ctx.strokeStyle = 'rgba(240,203,146,0.44)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(mx, sideY - 54);
+    ctx.lineTo(mx, sideY - 22);
+    ctx.moveTo(mx, sideY + 22);
+    ctx.lineTo(mx, sideY + 54);
+    ctx.stroke();
+  });
 
   // top line
-  text(ctx, 'یلدای ۱۴۰۵', cx, 132, { size: 27, weight: 500, color: 'rgba(242,213,168,0.86)' });
+  text(ctx, 'یلدای ۱۴۰۵', cx, 126, { size: 25, weight: 500, color: 'rgba(242,213,168,0.82)' });
 
-  // celestial emblem
+  // central illuminated medallion
+  drawShamsa(ctx, cx, 340, 128, 'rgba(236,198,138,0.82)', '#f7ddb0');
+
+  // title — «دیوان حافظ» in a gold calligraphic treatment, auto-fitted to the frame
+  const titleFill = ctx.createLinearGradient(0, 550, 0, 730);
+  titleFill.addColorStop(0, '#fff3df');
+  titleFill.addColorStop(0.5, '#f3d29c');
+  titleFill.addColorStop(1, '#d8a468');
   ctx.save();
-  ctx.translate(cx, 322);
-  ctx.strokeStyle = 'rgba(236,198,138,0.8)';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(0, 0, 124, 0, TAU);
-  ctx.stroke();
-
-  ctx.save();
-  ctx.setLineDash([3, 9]);
-  ctx.strokeStyle = 'rgba(236,198,138,0.42)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.arc(0, 0, 146, 0, TAU);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.strokeStyle = 'rgba(236,198,138,0.7)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 24; i += 1) {
-    const angle = (i / 24) * TAU;
-    const outer = i % 2 === 0 ? 108 : 94;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(angle) * 64, Math.sin(angle) * 64);
-    ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = 'rgba(236,198,138,0.56)';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.arc(0, 0, 60, 0, TAU);
-  ctx.stroke();
-
-  // pomegranate-crown glyph in the middle
-  ctx.strokeStyle = '#f7ddb0';
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-24, 16);
-  ctx.bezierCurveTo(-42, 0, -40, -28, -14, -34);
-  ctx.bezierCurveTo(-4, -36, 4, -36, 14, -34);
-  ctx.bezierCurveTo(40, -28, 42, 0, 24, 16);
-  ctx.bezierCurveTo(12, 28, -12, 28, -24, 16);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(-18, -31);
-  ctx.lineTo(-23, -48);
-  ctx.lineTo(-11, -41);
-  ctx.lineTo(0, -54);
-  ctx.lineTo(11, -41);
-  ctx.lineTo(23, -48);
-  ctx.lineTo(18, -31);
-  ctx.stroke();
-  sparkle(ctx, 0, -8, 11, '#f7ddb0', 0.95);
-  ctx.restore();
-
-  // title
-  const titleFill = ctx.createLinearGradient(0, 500, 0, 700);
-  titleFill.addColorStop(0, '#fff0da');
-  titleFill.addColorStop(0.55, '#f5d6a5');
-  titleFill.addColorStop(1, '#deb176');
-  ctx.save();
-  ctx.font = '700 70px "Vazirmatn", "Tahoma", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.direction = 'rtl';
+  let titleSize = 132;
+  do {
+    ctx.font = `700 ${titleSize}px "Vazirmatn", "Tahoma", sans-serif`;
+    if (ctx.measureText('دیوان حافظ').width <= 556) break;
+    titleSize -= 4;
+  } while (titleSize > 64);
   ctx.fillStyle = titleFill;
-  ctx.shadowColor = 'rgba(255,170,100,0.25)';
-  ctx.shadowBlur = 26;
-  ctx.fillText('از دانه‌ای', cx, 594);
-  ctx.fillText('تا ستاره‌ای', cx, 684);
+  ctx.shadowColor = 'rgba(255,170,100,0.3)';
+  ctx.shadowBlur = 24;
+  ctx.fillText('دیوان حافظ', cx, 638);
   ctx.restore();
 
-  divider(ctx, cx, 764, 168, 'rgba(236,198,138,0.65)');
-  trackedText(ctx, 'FROM SEED TO STAR', cx, 824, { size: 23, weight: 500, color: 'rgba(242,213,168,0.76)', tracking: 8 });
-  text(ctx, 'شب یلدایتان مبارک', cx, 914, { size: 27, weight: 500, color: 'rgba(242,213,168,0.74)' });
+  // calligraphic swash under the title
+  ctx.save();
+  ctx.strokeStyle = 'rgba(240,203,146,0.72)';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 186, 716);
+  ctx.bezierCurveTo(cx - 94, 736, cx + 94, 736, cx + 186, 716);
+  ctx.stroke();
+  ctx.restore();
+
+  text(ctx, 'حافظ شیرازی', cx, 774, { size: 30, weight: 500, color: 'rgba(242,213,168,0.82)' });
+
+  divider(ctx, cx, 834, 160, 'rgba(236,198,138,0.62)');
+
+  text(ctx, 'از دانه تا سپیده', cx, 890, { size: 28, weight: 500, color: 'rgba(242,213,168,0.78)' });
+  trackedText(ctx, 'FROM SEED TO DAWN', cx, 938, { size: 20, weight: 500, color: 'rgba(242,213,168,0.62)', tracking: 7 });
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -458,9 +563,9 @@ function createPageTexture(THREE, side) {
     text(ctx, 'یلدای ۱۴۰۵', cx, 108, { size: 25, weight: 500, color: 'rgba(148,100,52,0.92)' });
     divider(ctx, cx, 146, 148, 'rgba(148,100,52,0.62)');
 
-    text(ctx, 'از دانه‌ای', cx, 240, { size: 55, weight: 700, color: inkMain });
-    text(ctx, 'تا ستاره‌ای', cx, 310, { size: 61, weight: 700, color: '#6d2f25' });
-    text(ctx, 'قصه‌ای کوتاه برای بلندترین شب سال', cx, 378, { size: 24, weight: 400, color: inkSoft });
+    text(ctx, 'دیوان حافظ', cx, 244, { size: 64, weight: 700, color: '#6d2f25' });
+    text(ctx, 'حافظ شیرازی', cx, 308, { size: 26, weight: 500, color: inkSoft });
+    text(ctx, 'فالِ شب یلدا', cx, 366, { size: 25, weight: 400, color: inkSoft });
 
     ctx.save();
     ctx.strokeStyle = 'rgba(148,100,52,0.4)';
@@ -480,10 +585,10 @@ function createPageTexture(THREE, side) {
     sparkle(ctx, cx + 30, 726, 5, inkGold, 0.56);
 
     text(ctx, 'برای گرفتن فال،', cx, 862, { size: 25, weight: 500, color: inkSoft });
-    text(ctx, 'دکمه‌ی کنار کتاب را بزنید.', cx, 900, { size: 25, weight: 500, color: inkSoft });
+    text(ctx, '«گرفتن فال» را بزنید.', cx, 900, { size: 25, weight: 500, color: inkSoft });
   } else {
     text(ctx, 'شب یلدا', cx, 150, { size: 52, weight: 700, color: inkMain });
-    text(ctx, 'از دانه‌ای تا ستاره‌ای', cx, 208, { size: 25, weight: 400, color: inkSoft });
+    text(ctx, 'فال حافظ', cx, 208, { size: 26, weight: 500, color: inkSoft });
 
     drawPomegranateMotif(ctx, cx, 500);
 
@@ -494,6 +599,35 @@ function createPageTexture(THREE, side) {
     divider(ctx, cx, 944, 108, 'rgba(148,100,52,0.5)');
   }
 
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** Plain paper leaf used by the page-turn animation. */
+function createBlankPageTexture(THREE) {
+  const width = 800;
+  const height = 1024;
+  const canvas = makeCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  paperBase(ctx, width, height, 0x51de3, 'right');
+  drawPageFrame(ctx, 'rgba(144,96,50,0.34)');
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148,100,52,0.34)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(150, 512);
+  ctx.lineTo(340, 512);
+  ctx.moveTo(460, 512);
+  ctx.lineTo(650, 512);
+  ctx.stroke();
+  ctx.restore();
+  sparkle(ctx, 400, 512, 18, 'rgba(148,100,52,0.68)', 0.9);
+  sparkle(ctx, 400, 512, 7, 'rgba(148,100,52,0.56)', 0.7);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.generateMipmaps = false;
@@ -534,56 +668,83 @@ function drawFortunePage(ctx, fortune) {
   const inkSoft = 'rgba(92,56,40,0.82)';
   const inkGold = 'rgba(148,100,52,0.86)';
 
-  text(ctx, fortune.title || 'فال شب یلدا', cx, 132, { size: 46, weight: 700, color: inkMain });
-  divider(ctx, cx, 196, 164, inkGold);
+  text(ctx, fortune.title || 'فال حافظ', cx, 130, { size: 44, weight: 700, color: inkMain });
+  divider(ctx, cx, 190, 164, inkGold);
 
-  // Main poem text, RTL, comfortable size and generous line spacing.
+  // Poem text: RTL, comfortable size, auto-fitted so no line is ever cut off.
+  const poemTop = 244;
+  const poemBottom = 808;
+  const maxWidth = 608;
+  let poemSize = 42;
+  let poemLines = [];
+  let poemLineHeight = 0;
+  do {
+    ctx.save();
+    ctx.font = `500 ${poemSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
+    poemLines = wrapLines(ctx, fortune.text || '', maxWidth);
+    ctx.restore();
+    poemLineHeight = Math.round(poemSize * 1.78);
+    if (poemLines.length * poemLineHeight <= poemBottom - poemTop) break;
+    poemSize -= 2;
+  } while (poemSize > 24);
+
   ctx.save();
-  ctx.font = '500 40px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif';
+  ctx.font = `500 ${poemSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
   ctx.fillStyle = inkMain;
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  const maxWidth = 612;
-  const lines = wrapLines(ctx, fortune.text || '', maxWidth);
-  const lineHeight = 72;
-  let y = 300;
-  const maxY = 760;
-  for (const line of lines) {
-    if (y > maxY) break;
+  const blockHeight = poemLines.length * poemLineHeight;
+  const leadIn = Math.min(40, Math.max(0, (poemBottom - poemTop - blockHeight) * 0.18));
+  let y = poemTop + leadIn + poemLineHeight * 0.5;
+  for (const line of poemLines) {
     ctx.fillText(line, 706, y);
-    y += lineHeight;
+    y += poemLineHeight;
   }
   ctx.restore();
 
+  // Interpretation under the poem, auto-fitted too.
   const meaning = (fortune.interpretation || '').trim();
+  const meaningTop = Math.max(y + 24, 616);
   if (meaning) {
+    let size = 30;
+    let mLines = [];
+    let mLine = 0;
+    do {
+      ctx.save();
+      ctx.font = `400 ${size}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
+      mLines = wrapLines(ctx, meaning, 556);
+      ctx.restore();
+      mLine = Math.round(size * 1.85);
+      if (mLines.length * mLine <= 922 - meaningTop) break;
+      size -= 2;
+    } while (size > 20);
+
     ctx.save();
-    ctx.font = '400 30px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif';
+    ctx.font = `400 ${size}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
     ctx.fillStyle = inkSoft;
     ctx.direction = 'rtl';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    const mLines = wrapLines(ctx, meaning, 560);
-    let my = Math.min(Math.max(y + 44, 610), 800);
+    let my = meaningTop + mLine * 0.5;
     // thin accent rule beside the interpretation
     ctx.strokeStyle = 'rgba(170,110,58,0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(720, my - 22);
-    ctx.lineTo(720, my + (mLines.length - 1) * 56 + 22);
+    ctx.moveTo(722, my - mLine * 0.38);
+    ctx.lineTo(722, Math.min(930, my + (mLines.length - 1) * mLine + mLine * 0.38));
     ctx.stroke();
     for (const line of mLines) {
-      if (my > 900) break;
+      if (my > 924) break;
       ctx.fillText(line, 706, my);
-      my += 56;
+      my += mLine;
     }
     ctx.restore();
   }
 
-  sparkle(ctx, cx, 944, 13, inkGold, 0.82);
-  sparkle(ctx, cx - 32, 944, 5, inkGold, 0.55);
-  sparkle(ctx, cx + 32, 944, 5, inkGold, 0.55);
+  sparkle(ctx, cx, 956, 12, inkGold, 0.8);
+  sparkle(ctx, cx - 30, 956, 5, inkGold, 0.5);
+  sparkle(ctx, cx + 30, 956, 5, inkGold, 0.5);
 }
 
 function createGlowTexture(THREE) {
@@ -618,6 +779,13 @@ export class CosmicBook {
     this.displayScale = 1;
     this.compact = false;
     this.fortune = null;
+    this.pendingFortune = null;
+    this.turning = false;
+    this.turnPending = false;
+    this.turnT = 0;
+    this.turnApplied = false;
+    this.openProgress = 0;
+    this._lastTime = 0;
 
     this.group = new THREE.Group();
     this.group.visible = false;
@@ -631,8 +799,9 @@ export class CosmicBook {
     const coverTexture = createCoverTexture(THREE);
     const pageTextureLeft = createPageTexture(THREE, 'left');
     const pageTextureRight = createPageTexture(THREE, 'right');
+    const blankPageTexture = createBlankPageTexture(THREE);
     this.defaultRightTexture = pageTextureRight;
-    this.textures = [coverTexture, pageTextureLeft, pageTextureRight];
+    this.textures = [coverTexture, pageTextureLeft, pageTextureRight, blankPageTexture];
 
     // Reusable canvas/texture for rendering a chosen fortune onto the page.
     this.fortuneCanvas = makeCanvas(800, 1024);
@@ -765,6 +934,23 @@ export class CosmicBook {
     this.rightPage.visible = false;
     this.group.add(this.rightPage);
 
+    // Turning page: hinged at the spine, flips right → left to reveal the fortune.
+    this.turnPageMat = new THREE.MeshBasicMaterial({
+      map: blankPageTexture,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    this.turnPage = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.94, H * 0.93), this.turnPageMat);
+    this.turnPage.position.set(W * 0.49, 0, 0.108);
+    this.turnPage.renderOrder = 8;
+    this.turnPivot = new THREE.Group();
+    this.turnPivot.visible = false;
+    this.turnPivot.add(this.turnPage);
+    this.group.add(this.turnPivot);
+
     // Ribbon bookmark
     this.ribbonMat = new THREE.MeshBasicMaterial({
       color: 0x8e1f32,
@@ -806,20 +992,46 @@ export class CosmicBook {
     // Kept for a consistent stage interface; the book uses standard materials.
   }
 
-  /** Draw a fortune on the right-hand page, or restore the default page. */
-  setFortune(fortune) {
+  /** Paint the fortune onto the reusable right-page texture. */
+  _applyFortune(fortune) {
     this.fortune = fortune || null;
-    if (!fortune) {
-      this.rightPageMat.map = this.defaultRightTexture;
-      this.rightPageMat.needsUpdate = true;
-      return;
-    }
     const ctx = this.fortuneCanvas.getContext('2d');
     ctx.clearRect(0, 0, 800, 1024);
     drawFortunePage(ctx, fortune);
     this.fortuneTexture.needsUpdate = true;
     this.rightPageMat.map = this.fortuneTexture;
     this.rightPageMat.needsUpdate = true;
+  }
+
+  /**
+   * Queue a fortune. The book opens on the first request, then a page leaf
+   * turns around the spine; the poem is revealed as the leaf settles.
+   */
+  setFortune(fortune) {
+    if (!fortune) {
+      this.fortune = null;
+      this.pendingFortune = null;
+      this.turning = false;
+      this.turnPending = false;
+      this.turnT = 0;
+      this.turnApplied = false;
+      this.turnPivot.visible = false;
+      this.rightPageMat.map = this.defaultRightTexture;
+      this.rightPageMat.needsUpdate = true;
+      return;
+    }
+    if (this.reducedMotion) {
+      this.pendingFortune = null;
+      this.turning = false;
+      this.turnPending = false;
+      this._applyFortune(fortune);
+      return;
+    }
+    this.pendingFortune = fortune;
+    this.turning = false;
+    this.turnPending = true;
+    this.turnT = 0;
+    this.turnApplied = false;
   }
 
   /**
@@ -832,8 +1044,14 @@ export class CosmicBook {
     const reading = clamp01(options.reading || 0);
     const compact = options.compact !== undefined ? Boolean(options.compact) : this.compact;
 
+    const dt = Math.min(0.05, Math.max(0, time - this._lastTime));
+    this._lastTime = time;
+
     if (p <= 0.61 || p >= 0.935 || appear <= 0.0005) {
       this.group.visible = false;
+      this.turnPivot.visible = false;
+      this.turning = false;
+      this.turnPending = false;
       return;
     }
 
@@ -841,10 +1059,28 @@ export class CosmicBook {
     const t = time * (this.reducedMotion ? 0.25 : 1);
     const appearEase = 1 - Math.pow(1 - appear, 3);
 
-    const opening = smoothstep(0.654, 0.742, p);
-    const closing = smoothstep(0.824, 0.884, p);
-    const openLinear = clamp01(opening * (1 - closing));
-    const openEase = smootherstep(0, 1, openLinear);
+    // The book stays closed until the visitor asks for a fortune. `reading`
+    // (driven by the button) opens the cover and brings the book forward.
+    this.openProgress += (reading - this.openProgress) * (1 - Math.exp(-dt * 6));
+    if (this.turnPending && this.openProgress > 0.82) {
+      this.turnPending = false;
+      this.turning = true;
+      this.turnT = 0;
+      this.turnApplied = false;
+    }
+    if (this.turning) {
+      this.turnT = Math.min(1, this.turnT + dt / 0.85);
+      if (!this.turnApplied && this.turnT >= 0.52 && this.pendingFortune) {
+        this.turnApplied = true;
+        const next = this.pendingFortune;
+        this.pendingFortune = null;
+        this._applyFortune(next);
+      }
+      if (this.turnT >= 1) this.turning = false;
+    }
+
+    const closing = smoothstep(0.83, 0.89, p);
+    const openEase = smootherstep(0, 1, clamp01(this.openProgress)) * (1 - closing);
 
     // Reading view: on wide screens the open book fills the stage; on mobile
     // the right-hand (fortune) page is enlarged and centred for readability.
@@ -872,12 +1108,23 @@ export class CosmicBook {
     // The right-hand page reveals itself as soon as the cover swings past
     // upright; the left-hand page artwork waits until that half is nearly flat
     // so it never shows through the cover or doubles up mid-swing.
-    const rightPageFade = smoothstep(0.42, 0.92, openLinear);
-    const leftPageFade = smoothstep(0.82, 0.995, openLinear);
+    const rightPageFade = smoothstep(0.42, 0.92, openEase);
+    const leftPageFade = smoothstep(0.82, 0.995, openEase);
     this.leftPageMat.opacity = leftPageFade;
     this.rightPageMat.opacity = rightPageFade;
     this.leftPage.visible = leftPageFade > 0.002;
     this.rightPage.visible = rightPageFade > 0.002;
+
+    // Page-turn animation: a paper leaf swings around the spine.
+    this.turnPivot.visible = this.turning;
+    if (this.turning) {
+      const te = smootherstep(0, 1, clamp01(this.turnT));
+      this.turnPivot.rotation.y = -Math.PI * te;
+      this.turnPage.position.z = 0.108 + Math.sin(te * Math.PI) * 0.055;
+      this.turnPageMat.opacity = Math.min(1, openEase * 1.4);
+    } else {
+      this.turnPageMat.opacity = 0;
+    }
 
     this.ribbonMat.opacity = rightPageFade * (1 - disappear);
     this.ribbon.position.z = 0.105;
@@ -901,6 +1148,7 @@ export class CosmicBook {
     Object.values(this.materials).forEach((material) => material.dispose());
     this.leftPageMat.dispose();
     this.rightPageMat.dispose();
+    this.turnPageMat.dispose();
     this.ribbonMat.dispose();
     this.glowMat.dispose();
     this.bandMaterial.dispose();

@@ -56,7 +56,7 @@ export function createStory({ reducedMotion = false } = {}) {
       trigger: '#experience',
       start: 'top top',
       end: 'bottom bottom',
-      scrub: reducedMotion ? true : 1.15,
+      scrub: reducedMotion ? true : 0.65,
       invalidateOnRefresh: true,
       onUpdate(self) {
         rawProgress = self.progress;
@@ -102,46 +102,48 @@ export function createStory({ reducedMotion = false } = {}) {
 
   // Scene 4 — 62..84. The CTA fades in as the book finishes opening.
   addCopy(copies.s4, 64.2, 4.4, 81.6, 2.8);
+  // The book appears closed first; «گرفتن فال» is offered as soon as it settles.
   timeline.fromTo(
     cta,
     { autoAlpha: 0, y: 14 },
     { autoAlpha: 1, y: 0, duration: 2.8, ease: 'power2.out', immediateRender: true },
-    72.6
+    66.6
   );
 
   // Scene 5 — 84..100: greeting and branding assemble as the dawn rises
   addCopy(copies.s5, 86.2, 4.4, null, 0);
 
+  // The final sentence waits until the sun is clearly above the horizon.
   timeline
     .fromTo(
       finalParts.kicker,
       { autoAlpha: 0, y: 14 },
       { autoAlpha: 1, y: 0, duration: 2.8, ease: 'power2.out', immediateRender: true },
-      86.4
+      87.4
     )
     .fromTo(
       finalParts.blessing,
       { autoAlpha: 0, y: 18 },
       { autoAlpha: 1, y: 0, duration: 4.0, ease: 'power2.out', immediateRender: true },
-      86.9
+      90.4
     )
     .fromTo(
       finalParts.greeting,
       { autoAlpha: 0, y: 24, scale: 0.97 },
-      { autoAlpha: 1, y: 0, scale: 1, duration: 5.0, ease: 'power2.out', immediateRender: true },
-      88.4
+      { autoAlpha: 1, y: 0, scale: 1, duration: 4.4, ease: 'power2.out', immediateRender: true },
+      92.4
     )
     .fromTo(
       finalParts.brands,
       { autoAlpha: 0, y: 14 },
-      { autoAlpha: 1, y: 0, duration: 3.4, ease: 'power2.out', immediateRender: true },
-      91.8
+      { autoAlpha: 1, y: 0, duration: 3.2, ease: 'power2.out', immediateRender: true },
+      94.0
     )
     .fromTo(
       finalParts.replay,
       { autoAlpha: 0, y: 10 },
-      { autoAlpha: 1, y: 0, duration: 2.5, ease: 'power2.out', immediateRender: true },
-      93.2
+      { autoAlpha: 1, y: 0, duration: 2.2, ease: 'power2.out', immediateRender: true },
+      95.0
     );
 
   /** Jump to the top without smooth-scroll animation. */

@@ -70,6 +70,12 @@ export class FallbackScene {
     this.compact = false;
     this.zKeys = Z_WIDE;
     this.fortune = null;
+    this.pendingFortune = null;
+    this.turning = false;
+    this.turnPending = false;
+    this.turnT = 0;
+    this.turnApplied = false;
+    this.openProgress = 0;
     this.reading = 0;
     this.readingTarget = 0;
     this._lastTime = 0;
@@ -78,13 +84,33 @@ export class FallbackScene {
   }
 
   setFortune(fortune) {
-    this.fortune = fortune || null;
-    this.readingTarget = fortune ? 1 : 0;
+    if (!fortune) {
+      this.fortune = null;
+      this.pendingFortune = null;
+      this.turning = false;
+      this.turnPending = false;
+      this.turnT = 0;
+      this.turnApplied = false;
+      this.readingTarget = 0;
+      return;
+    }
+    this.readingTarget = 1;
+    if (this.quality.reducedMotion) {
+      this.fortune = fortune;
+      this.pendingFortune = null;
+      this.turning = false;
+      this.turnPending = false;
+      return;
+    }
+    this.pendingFortune = fortune;
+    this.turning = false;
+    this.turnPending = true;
+    this.turnT = 0;
+    this.turnApplied = false;
   }
 
   clearFortune() {
-    this.fortune = null;
-    this.readingTarget = 0;
+    this.setFortune(null);
   }
 
   _buildModel() {
@@ -311,6 +337,22 @@ export class FallbackScene {
     const dt = Math.min(0.05, Math.max(0, time - this._lastTime));
     this._lastTime = time;
     this.reading += (this.readingTarget - this.reading) * (1 - Math.exp(-dt * 5.5));
+    this.openProgress += (this.reading - this.openProgress) * (1 - Math.exp(-dt * 6));
+    if (this.turnPending && this.openProgress > 0.84) {
+      this.turnPending = false;
+      this.turning = true;
+      this.turnT = 0;
+      this.turnApplied = false;
+    }
+    if (this.turning) {
+      this.turnT = Math.min(1, this.turnT + dt / 0.85);
+      if (!this.turnApplied && this.turnT >= 0.52 && this.pendingFortune) {
+        this.turnApplied = true;
+        this.fortune = this.pendingFortune;
+        this.pendingFortune = null;
+      }
+      if (this.turnT >= 1) this.turning = false;
+    }
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -720,11 +762,9 @@ export class FallbackScene {
     }
 
     const appearEase = 1 - Math.pow(1 - appear, 3);
-    const opening = smoothstep(0.654, 0.742, p);
-    const closing = smoothstep(0.824, 0.884, p);
-    const openLinear = clamp01(opening * (1 - closing));
-    const openEase = smootherstep(0, 1, openLinear);
-    const pageFade = smoothstep(0.42, 0.92, openLinear);
+    const closing = smoothstep(0.83, 0.89, p);
+    const openEase = smootherstep(0, 1, clamp01(this.openProgress || 0)) * (1 - closing);
+    const pageFade = smoothstep(0.42, 0.92, openEase);
 
     const wideScale = compact ? 1 : aspect > 2 ? 1.42 : aspect >= 1.5 ? 1.14 : 1;
     const readScale = compact ? 1 + 2.0 * reading : 1 + 0.72 * reading;
@@ -817,33 +857,23 @@ export class FallbackScene {
         ctx.lineWidth = 0.007;
         ctx.strokeRect(0.09, top + 0.1, W - 0.21, H - 0.2);
 
-        // emblem on upper cover
-        const ex = W * 0.5;
-        const ey = top + H * 0.28;
-        ctx.strokeStyle = 'rgba(236,198,138,0.8)';
-        ctx.lineWidth = 0.012;
+        // arabesque corner pieces
+        const cornerGold = 'rgba(236,198,138,0.78)';
+        this._coverCorner(ctx, 0.12, top + 0.12, 1, 1, 0.26, cornerGold);
+        this._coverCorner(ctx, W - 0.12, top + 0.12, -1, 1, 0.26, cornerGold);
+        this._coverCorner(ctx, 0.12, -top - 0.12, 1, -1, 0.26, cornerGold);
+        this._coverCorner(ctx, W - 0.12, -top - 0.12, -1, -1, 0.26, cornerGold);
+
+        // central illuminated medallion (shamsa)
+        this._coverShamsa(ctx, W * 0.5, top + H * 0.3, 0.2);
+
+        // small divider under the medallion
+        ctx.strokeStyle = 'rgba(236,198,138,0.5)';
+        ctx.lineWidth = 0.006;
         ctx.beginPath();
-        ctx.arc(ex, ey, 0.19, 0, TAU);
+        ctx.moveTo(W * 0.5 - 0.2, top + H * 0.535);
+        ctx.lineTo(W * 0.5 + 0.2, top + H * 0.535);
         ctx.stroke();
-        ctx.save();
-        ctx.setLineDash([0.018, 0.042]);
-        ctx.strokeStyle = 'rgba(236,198,138,0.45)';
-        ctx.beginPath();
-        ctx.arc(ex, ey, 0.245, 0, TAU);
-        ctx.stroke();
-        ctx.restore();
-        ctx.beginPath();
-        for (let k = 0; k < 16; k += 1) {
-          const a = (k / 16) * TAU;
-          const outer = k % 2 === 0 ? 0.17 : 0.15;
-          ctx.moveTo(ex + Math.cos(a) * 0.1, ey + Math.sin(a) * 0.1);
-          ctx.lineTo(ex + Math.cos(a) * outer, ey + Math.sin(a) * outer);
-        }
-        ctx.stroke();
-        this._spark(ctx, ex, ey, 0.055, '#f5ddb0');
-        ctx.fillStyle = 'rgba(236,198,138,0.52)';
-        ctx.fillRect(W * 0.5 - 0.2, top + H * 0.12, 0.4, 0.007);
-        ctx.fillRect(W * 0.5 - 0.16, top + H * 0.865, 0.32, 0.007);
       } else {
         // inside cover with a left-hand page
         ctx.save();
@@ -854,6 +884,36 @@ export class FallbackScene {
         ctx.restore();
       }
       ctx.restore();
+    }
+
+    // Turning page: a paper leaf swings around the spine right → left.
+    if (this.turning) {
+      const te = smootherstep(0, 1, clamp01(this.turnT));
+      const ts = Math.cos(Math.PI * te);
+      if (Math.abs(ts) > 0.02) {
+        ctx.save();
+        ctx.scale(ts, 1);
+        const pageGrad = ctx.createLinearGradient(0, top, W, top + H);
+        pageGrad.addColorStop(0, '#f7ecd6');
+        pageGrad.addColorStop(0.5, '#f0e1c6');
+        pageGrad.addColorStop(1, '#e2cca7');
+        ctx.fillStyle = pageGrad;
+        ctx.fillRect(0.014, top, W - 0.028, H);
+        ctx.strokeStyle = 'rgba(144,96,50,0.34)';
+        ctx.lineWidth = 0.012;
+        ctx.strokeRect(0.09, top + 0.08, W - 0.18, H - 0.16);
+        ctx.strokeStyle = 'rgba(144,96,50,0.22)';
+        ctx.lineWidth = 0.006;
+        ctx.strokeRect(0.104, top + 0.094, W - 0.208, H - 0.188);
+        // shading near the spine to suggest paper curvature
+        const spineShade = ctx.createLinearGradient(0, 0, 0.26, 0);
+        spineShade.addColorStop(0, 'rgba(96,58,34,0.26)');
+        spineShade.addColorStop(1, 'rgba(96,58,34,0)');
+        ctx.fillStyle = spineShade;
+        ctx.fillRect(0.014, top, 0.26, H);
+        this._spark(ctx, W * 0.5, top + H * 0.5, 0.05, 'rgba(150,100,54,0.5)');
+        ctx.restore();
+      }
     }
 
     // Ribbon bookmark
@@ -878,9 +938,9 @@ export class FallbackScene {
     if (hScale > 0.22) {
       const titleAlpha = smoothstep(0.22, 0.8, hScale) * (1 - 0.2 * openEase);
       const screenX = cx + (offsetX + W * 0.5 * hScale) * unit;
-      const screenY = cy - bob * unit + (top + H * 0.63) * unit;
+      const screenY = cy - bob * unit + (top + H * 0.66) * unit;
       const coverPx = W * hScale * unit;
-      const fontSize = Math.max(10, Math.min(coverPx * 0.118, H * unit * 0.105));
+      const fontSize = Math.max(10, Math.min(coverPx * 0.2, H * unit * 0.16));
       ctx.save();
       ctx.globalAlpha = titleAlpha;
       ctx.fillStyle = '#f3d7a7';
@@ -890,10 +950,102 @@ export class FallbackScene {
       ctx.font = `700 ${fontSize}px "Vazirmatn", "Tahoma", sans-serif`;
       ctx.shadowColor = 'rgba(255,175,105,0.35)';
       ctx.shadowBlur = 14;
-      ctx.fillText('از دانه‌ای', screenX, screenY);
-      ctx.fillText('تا ستاره‌ای', screenX, screenY + fontSize * 1.28);
+      ctx.fillText('دیوان حافظ', screenX, screenY);
+      ctx.shadowBlur = 0;
+      ctx.font = `500 ${Math.max(8, fontSize * 0.3)}px "Vazirmatn", "Tahoma", sans-serif`;
+      ctx.fillStyle = 'rgba(243,215,167,0.82)';
+      ctx.fillText('حافظ شیرازی', screenX, screenY + fontSize * 0.78);
       ctx.restore();
     }
+  }
+
+  /** Persian arabesque corner piece for the closed cover. */
+  _coverCorner(ctx, x, y, sx, sy, s, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sx, sy);
+    ctx.strokeStyle = color;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.moveTo(0, s);
+    ctx.lineTo(0, s * 0.34);
+    ctx.quadraticCurveTo(0, 0, s * 0.34, 0);
+    ctx.lineTo(s, 0);
+    ctx.stroke();
+    ctx.lineWidth = 0.011;
+    ctx.beginPath();
+    ctx.moveTo(s * 0.24, s * 0.72);
+    ctx.bezierCurveTo(s * 0.5, s * 0.68, s * 0.66, s * 0.52, s * 0.48, s * 0.4);
+    ctx.bezierCurveTo(s * 0.38, s * 0.34, s * 0.3, s * 0.45, s * 0.4, s * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(s * 0.6, s * 0.28);
+    ctx.bezierCurveTo(s * 0.74, s * 0.16, s * 0.9, s * 0.22, s * 0.78, s * 0.38);
+    ctx.bezierCurveTo(s * 0.71, s * 0.35, s * 0.65, s * 0.32, s * 0.6, s * 0.28);
+    ctx.stroke();
+    this._spark(ctx, s * 0.48, s * 0.4, s * 0.05, color);
+    this._spark(ctx, s * 0.24, s * 0.72, s * 0.045, color);
+    ctx.restore();
+  }
+
+  /** Illuminated medallion for the closed cover. */
+  _coverShamsa(ctx, cx, cy, R) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = 'rgba(236,198,138,0.82)';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.save();
+    ctx.setLineDash([0.012, 0.03]);
+    ctx.strokeStyle = 'rgba(236,198,138,0.42)';
+    ctx.lineWidth = 0.007;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.14, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.lineWidth = 0.011;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, TAU);
+    ctx.stroke();
+
+    ctx.lineWidth = 0.009;
+    for (let i = 0; i < 16; i += 1) {
+      ctx.save();
+      ctx.rotate((i / 16) * TAU);
+      ctx.beginPath();
+      ctx.moveTo(R * 0.56, 0);
+      ctx.bezierCurveTo(R * 0.7, -R * 0.17, R * 0.9, -R * 0.12, R * 0.97, 0);
+      ctx.bezierCurveTo(R * 0.9, R * 0.12, R * 0.7, R * 0.17, R * 0.56, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.lineWidth = 0.008;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.54, 0, TAU);
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (let i = 0; i < 16; i += 1) {
+      const rr = i % 2 === 0 ? R * 0.48 : R * 0.24;
+      const a = (i / 16) * TAU - Math.PI / 2;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(236,198,138,0.16)';
+    ctx.fill();
+    ctx.lineWidth = 0.009;
+    ctx.stroke();
+
+    this._spark(ctx, 0, 0, R * 0.12, '#f5ddb0');
+    ctx.restore();
   }
 
   _wrapLines(ctx, text, maxWidth) {

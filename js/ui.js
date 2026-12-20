@@ -338,12 +338,13 @@ export class YaldaUI {
     const { thresholds, bookReady, scene4End } = this.config.story;
 
     // Dawn glow rises through Scene 5; the sun lifts with it.
-    const dawn = smootherstep(0.84, 1, p);
+    // Both settle slightly before the very end so the final frame is composed.
+    const dawn = smootherstep(0.842, 0.972, p);
     if (Math.abs(dawn - this.lastDawn) > 0.0015) {
       this.lastDawn = dawn;
       this.dom.dawn.style.opacity = dawn.toFixed(3);
     }
-    const rise = smootherstep(0.85, 0.995, p);
+    const rise = smootherstep(0.852, 0.962, p);
     if (Math.abs(rise - this.lastRise) > 0.0015) {
       this.lastRise = rise;
       this.dom.dawn.style.setProperty('--rise', rise.toFixed(3));

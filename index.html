@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#04050d">
   <meta name="color-scheme" content="dark">
-  <title>از دانه‌ای تا ستاره‌ای | یلدای ۱۴۰۵</title>
-  <meta name="description" content="از دانه‌ای تا ستاره‌ای؛ یک تجربه‌ی تعاملی و سینمایی برای بلندترین شب سال. از یک دانه‌ی انار تا فراخنای آسمان و یک فال از دل قصه‌ها.">
-  <meta property="og:title" content="از دانه‌ای تا ستاره‌ای">
-  <meta property="og:description" content="سفری کوتاه از دل یک انار، تا فراخنای یک آسمان. یلدای ۱۴۰۵.">
+  <title>فراتر از بلندترین شب | یلدای ۱۴۰۵</title>
+  <meta name="description" content="فراتر از بلندترین شب؛ از دانه تا سپیده. یک تجربه‌ی تعاملی و سینمایی برای بلندترین شب سال. از یک دانه‌ی انار تا فراخنای آسمان و یک فال از دیوان حافظ.">
+  <meta property="og:title" content="فراتر از بلندترین شب">
+  <meta property="og:description" content="از دانه تا سپیده؛ سفری کوتاه از دل یک انار تا فراخنای یک آسمان. یلدای ۱۴۰۵.">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -22,7 +22,7 @@
     </div>
   </noscript>
 
-  <main id="experience" aria-label="از دانه‌ای تا ستاره‌ای؛ تجربه‌ی تعاملی یلدا">
+  <main id="experience" aria-label="فراتر از بلندترین شب؛ تجربه‌ی تعاملی یلدا">
     <!-- پس‌زمینه‌ی جوی: آسمان، سپیده‌دم، وینیت و دانه‌ی فیلم (لایه‌های مستقل برای ترتیب درست z) -->
     <div class="atmosphere" aria-hidden="true"></div>
     <div class="atmosphere__dawn" id="dawn" aria-hidden="true">
@@ -40,15 +40,22 @@
     <!-- متن صحنه‌ها؛ ظاهر و ناپدیدشدن‌شان با تایم‌لاین GSAP هم‌گام است -->
     <div class="story" id="story">
       <!-- Opening: the first frame of the scroll narrative, not a separate page -->
-      <section class="scene-copy scene-copy--0 opening" data-copy="opening" aria-label="آغاز: از دانه‌ای تا ستاره‌ای">
+      <section class="scene-copy scene-copy--0 opening" data-copy="opening" aria-label="آغاز: فراتر از بلندترین شب">
         <div class="scene-copy__inner">
-          <p class="opening__kicker">یلدای ۱۴۰۵</p>
+          <p class="opening__kicker">
+            <span class="kicker__line" aria-hidden="true"></span>
+            <span>یلدای ۱۴۰۵</span>
+          </p>
+          <p class="opening__latin" dir="ltr">BEYOND THE LONGEST NIGHT</p>
           <h1 class="opening__title">
-            <span>از دانه‌ای</span>
-            <span class="opening__title-gold">تا ستاره‌ای</span>
+            <span>فراتر از</span>
+            <span class="opening__title-gold">بلندترین شب</span>
           </h1>
-          <p class="opening__latin" dir="ltr">FROM SEED TO STAR</p>
-          <p class="opening__lead">سفری کوتاه از دل یک انار، تا فراخنای یک آسمان.</p>
+          <p class="opening__concept">
+            <span class="opening__concept-fa">از دانه تا سپیده</span>
+            <span class="opening__concept-en" dir="ltr">FROM SEED TO DAWN</span>
+          </p>
+          <p class="opening__lead">«امشب، زمین کمی بیشتر در تاریکی می‌ماند؛ اما آسمان هنوز پر از داستان است.»</p>
           <p class="opening__credit">با همراهی انجمن علمی دانشجویی آینده · کانون نجوم · نشریه دوات</p>
         </div>
       </section>
@@ -106,11 +113,11 @@
             <span class="kicker__line" aria-hidden="true"></span>
             <span>روشنایی فردا</span>
           </p>
-          <p class="blessing" data-final-part>«باشد که در بلندترین شب سال،<br>روشنایی امید، گرمای دوستی<br>و زیبایی رؤیاها همراهتان باشد.»</p>
-          <h2 class="greeting" data-final-part>
+          <h2 class="blessing" data-final-part>«هیچ شبی، حتی بلندترین شب سال،<br>تا ابد ادامه ندارد.»</h2>
+          <p class="greeting" data-final-part>
             <span class="greeting__text">شب یلدایتان مبارک</span>
             <span class="heart" aria-hidden="true">❤</span>
-          </h2>
+          </p>
           <div class="brands" id="brands" data-final-part>
             <p class="brands__title">با همراهی</p>
             <ul class="brands__list" id="brands-list" aria-label="همراهان تجربه"></ul>
@@ -128,12 +135,12 @@
 
     <!-- نوار بالایی بسیار مینیمال: نشان، صدا، شروع دوباره -->
     <header class="topbar" id="topbar">
-      <div class="topbar__brand" aria-label="از دانه‌ای تا ستاره‌ای، یلدای ۱۴۰۵">
+      <div class="topbar__brand" aria-label="فراتر از بلندترین شب، یلدای ۱۴۰۵">
         <svg class="topbar__mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 2.5c.6 5.4 4.1 8.9 9.5 9.5-5.4.6-8.9 4.1-9.5 9.5-.6-5.4-4.1-8.9-9.5-9.5 5.4-.6 8.9-4.1 9.5-9.5Z"/>
           <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
         </svg>
-        <span class="topbar__title">از دانه‌ای تا ستاره‌ای</span>
+        <span class="topbar__title">فراتر از بلندترین شب</span>
         <span class="topbar__year">یلدای ۱۴۰۵</span>
       </div>
       <div class="topbar__actions">
