@@ -158,19 +158,24 @@ export class YaldaScene {
     this.network.group.scale.setScalar(offset[3]);
     this.network.update(p, time, { compact: this.compact });
 
-    this.book.update(p, time, { reading, compact: this.compact });
-
-    // --- Pointer smoothing (frame-rate independent enough for gentle parallax)
-    const follow = 1 - Math.pow(0.0015, 1 / 60);
-    this.pointer.x += (this.pointer.tx - this.pointer.x) * follow;
-    this.pointer.y += (this.pointer.ty - this.pointer.y) * follow;
-
     // --- Camera choreography
     const zBase = sampleKeys(this.compact ? Z_COMPACT : Z_WIDE, p);
     // Bring the camera a little closer while the book is in reading view.
     const z = zBase * (1 - (this.compact ? 0.1 : 0.24) * reading);
     const aspect = Math.max(this.camera.aspect, 0.3);
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+
+    // Framing for the open book in reading view. On compact (portrait) screens
+    // the whole spread — both pages and outer edges — is fitted to the
+    // viewport width, so it is centred instead of zooming into one page.
+    const visibleWidth = 2 * z * tanHalfFov * aspect;
+    const fitScale = (visibleWidth * 0.9) / (2 * this.book.W);
+    this.book.update(p, time, { reading, compact: this.compact, fitScale });
+
+    // --- Pointer smoothing (frame-rate independent enough for gentle parallax)
+    const follow = 1 - Math.pow(0.0015, 1 / 60);
+    this.pointer.x += (this.pointer.tx - this.pointer.x) * follow;
+    this.pointer.y += (this.pointer.ty - this.pointer.y) * follow;
 
     // The action always lives at the world origin. Composition comes from
     // where the camera looks: to place the object right/up on screen, the

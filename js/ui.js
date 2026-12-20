@@ -1,6 +1,6 @@
 /**
- * Interface controller: progress rail, dawn, final branding, fortune
- * selection, sound toggle and replay wiring.
+ * Interface controller: dawn progress, final branding, fortune selection,
+ * sound toggle and replay wiring.
  *
  * The experience is a single continuous scroll narrative. The opening is part
  * of the story itself; there is no entry curtain or start button.
@@ -10,8 +10,6 @@
  */
 import { FORTUNES, pickFortune } from './fortunes.js';
 import { clamp01, smootherstep } from './particles.js';
-
-const CHAPTERS = ['آغاز شب', 'دانه‌های نور', 'از دانه تا ستاره', 'قصه‌های شب بلند', 'روشنایی فردا'];
 
 export class YaldaUI {
   constructor(config, quality, audio, callbacks = {}) {
@@ -32,12 +30,11 @@ export class YaldaUI {
     this.fortune = null;
     this.isOpen = false;
 
-    this.lastP = -1;
     this.lastDawn = -1;
     this.lastRise = -1;
-    this.lastPercent = -1;
-    this.lastScene = -1;
     this.cueVisible = false;
+    this.drawLocked = false;
+    this._drawLockTimer = 0;
     this.ctaReady = false;
     this.inScene4 = false;
     this.audioStarted = false;
@@ -58,9 +55,6 @@ export class YaldaUI {
       replayBtn: $('#replay-btn'),
       finalReplay: $('#final-replay'),
 
-      sceneLabel: $('#scene-label'),
-      progressTrack: $('#progress-track'),
-      progressFill: $('#progress-fill'),
       scrollCue: $('#scroll-cue'),
       dawn: $('#dawn'),
 
@@ -250,12 +244,12 @@ export class YaldaUI {
     this.dom.cta.dataset.ready = 'false';
     this._setControlsVisible(false);
 
-    this.lastP = -1;
-    this.lastScene = -1;
-    this.lastPercent = -1;
     this.lastDawn = -1;
     this.lastRise = -1;
     this.cueVisible = false;
+    window.clearTimeout(this._drawLockTimer);
+    this._drawLockTimer = 0;
+    this.drawLocked = false;
     this.dom.scrollCue.classList.remove('is-visible');
   }
 
@@ -281,12 +275,23 @@ export class YaldaUI {
    * different fortune when possible and update the same page.
    */
   drawFortune() {
+    // Ignore repeated taps while the current opening / page-turn runs, so two
+    // fortune animations can never overlap.
+    if (this.drawLocked) return;
+
     const next = pickFortune(this.selectedId, Math.random, this.fortunes);
     if (!next) return;
 
     const wasOpen = this.isOpen;
     this.selectedId = next.id;
     this.fortune = next;
+
+    this.drawLocked = true;
+    window.clearTimeout(this._drawLockTimer);
+    this._drawLockTimer = window.setTimeout(() => {
+      this.drawLocked = false;
+      this._drawLockTimer = 0;
+    }, this.reduced ? 400 : 1450);
 
     if (!wasOpen) {
       this.isOpen = true;
@@ -335,43 +340,20 @@ export class YaldaUI {
 
   tick(progress) {
     const p = clamp01(progress);
-    const { thresholds, bookReady, scene4End } = this.config.story;
+    const { bookReady, scene4End } = this.config.story;
 
-    // Dawn glow rises through Scene 5; the sun lifts with it.
-    // Both settle slightly before the very end so the final frame is composed.
-    const dawn = smootherstep(0.842, 0.972, p);
+    // Dawn layer fades in through Scene 5; the sun lifts from behind the
+    // horizon as --rise. Both settle slightly before the very end so the
+    // final frame is fully composed.
+    const dawn = smootherstep(0.836, 0.966, p);
     if (Math.abs(dawn - this.lastDawn) > 0.0015) {
       this.lastDawn = dawn;
       this.dom.dawn.style.opacity = dawn.toFixed(3);
     }
-    const rise = smootherstep(0.852, 0.962, p);
+    const rise = smootherstep(0.848, 0.955, p);
     if (Math.abs(rise - this.lastRise) > 0.0015) {
       this.lastRise = rise;
       this.dom.dawn.style.setProperty('--rise', rise.toFixed(3));
-    }
-
-    // Chapter name (no numeric scene index anymore)
-    let sceneIndex = 0;
-    for (let i = thresholds.length - 1; i >= 0; i -= 1) {
-      if (p >= thresholds[i]) {
-        sceneIndex = i;
-        break;
-      }
-    }
-    if (sceneIndex !== this.lastScene) {
-      this.lastScene = sceneIndex;
-      this.dom.sceneLabel.textContent = CHAPTERS[sceneIndex] || CHAPTERS[0];
-    }
-
-    // Progress rail
-    if (Math.abs(p - this.lastP) > 0.0004) {
-      this.lastP = p;
-      this.dom.progressFill.style.transform = `scaleY(${p.toFixed(4)})`;
-    }
-    const percent = Math.round(p * 100);
-    if (percent !== this.lastPercent) {
-      this.lastPercent = percent;
-      this.dom.progressTrack.setAttribute('aria-valuenow', String(percent));
     }
 
     // Scroll cue only at the very beginning of the journey
@@ -404,6 +386,7 @@ export class YaldaUI {
     this.dom.anotherFortune.removeEventListener('click', this._onAnotherClick);
     this.dom.fortuneBack.removeEventListener('click', this._onBackClick);
     document.removeEventListener('keydown', this._onKeyDown);
+    window.clearTimeout(this._drawLockTimer);
     ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach((type) => {
       window.removeEventListener(type, this._onFirstGesture);
     });

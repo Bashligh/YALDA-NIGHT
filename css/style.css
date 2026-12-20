@@ -164,12 +164,14 @@ svg {
     linear-gradient(180deg, #02030a 0%, #060a19 44%, #04050f 100%);
 }
 
-/* Sunrise: a horizon, a warm light source that rises from it, and a dawn sky
-   that only brightens the lower part of the frame. Driven by --rise (0..1). */
+/* Sunrise — cinematic closing shot.
+   Layers, back to front: layered sky, soft cloud bands, horizon afterglow,
+   sun halo, sun disc, light haze, distant ridges, foreground land.
+   --rise (0..1) moves the sun from behind the horizon into its final place. */
 .atmosphere__dawn {
-  --horizon: 68%;
-  --sun-x: 60%;
-  --sun-size: clamp(150px, 24vmin, 280px);
+  --horizon: 64%;
+  --sun-x: 64%;
+  --sun-size: clamp(150px, 23vmin, 268px);
   --rise: 0;
   position: fixed;
   inset: 0;
@@ -180,13 +182,72 @@ svg {
   will-change: opacity;
 }
 
-.dawn__glow {
+.dawn__sky {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 58% 48% at var(--sun-x) var(--horizon), rgba(255, 198, 128, 0.72) 0%, rgba(238, 116, 92, 0.38) 28%, rgba(120, 48, 92, 0.16) 54%, transparent 76%),
-    linear-gradient(180deg, transparent 34%, rgba(48, 22, 62, 0.24) 54%, rgba(150, 62, 74, 0.34) 74%, rgba(255, 138, 86, 0.34) 100%);
+    radial-gradient(ellipse 70% 46% at var(--sun-x) calc(var(--horizon) - 6%), rgba(255, 214, 154, 0.46) 0%, rgba(255, 150, 104, 0.2) 36%, transparent 70%),
+    linear-gradient(
+      180deg,
+      #02030c 0%,
+      #040817 12%,
+      #080c24 24%,
+      #11102f calc(var(--horizon) * 0.52),
+      #21163e calc(var(--horizon) * 0.7),
+      #48244a calc(var(--horizon) * 0.84),
+      #87404e calc(var(--horizon) * 0.94),
+      #d07a55 var(--horizon),
+      #ffdca0 calc(var(--horizon) + 8%)
+    );
+}
+
+.dawn__bands {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 30% 0.9% at 22% calc(var(--horizon) * 0.72), rgba(24, 16, 54, 0.6) 0%, rgba(24, 16, 54, 0.2) 55%, transparent 78%),
+    radial-gradient(ellipse 26% 0.8% at 82% calc(var(--horizon) * 0.62), rgba(32, 18, 60, 0.5) 0%, transparent 76%),
+    radial-gradient(ellipse 36% 1.05% at 58% calc(var(--horizon) * 0.86), rgba(255, 170, 116, 0.4) 0%, rgba(255, 150, 110, 0.14) 55%, transparent 78%),
+    radial-gradient(ellipse 24% 0.8% at 38% calc(var(--horizon) * 0.8), rgba(255, 146, 110, 0.3) 0%, transparent 76%);
+  opacity: calc(0.25 + 0.75 * var(--rise));
+}
+
+.dawn__afterglow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 34% at var(--sun-x) calc(var(--horizon) + 1%), rgba(255, 224, 164, 0.88) 0%, rgba(255, 164, 106, 0.52) 28%, rgba(206, 100, 104, 0.2) 56%, transparent 76%),
+    linear-gradient(
+      180deg,
+      transparent 34%,
+      rgba(44, 24, 72, 0.22) calc(var(--horizon) * 0.78),
+      rgba(215, 110, 96, 0.26) calc(var(--horizon) * 0.94),
+      rgba(255, 186, 124, 0.4) var(--horizon),
+      rgba(255, 186, 124, 0) calc(var(--horizon) + 10%)
+    );
   mix-blend-mode: screen;
+  opacity: calc(0.35 + 0.65 * var(--rise));
+}
+
+.dawn__sun-halo {
+  position: absolute;
+  left: var(--sun-x);
+  top: calc(var(--horizon) - 2vh);
+  width: calc(var(--sun-size) * 5.6);
+  height: calc(var(--sun-size) * 5.6);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(calc(0.78 + var(--rise) * 0.32));
+  background: radial-gradient(
+    circle,
+    rgba(255, 220, 160, 0.62) 0%,
+    rgba(255, 166, 108, 0.34) 24%,
+    rgba(226, 104, 96, 0.14) 46%,
+    rgba(120, 56, 96, 0.05) 62%,
+    transparent 74%
+  );
+  opacity: calc(0.35 + 0.65 * var(--rise));
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
 }
 
 .dawn__sun {
@@ -196,36 +257,103 @@ svg {
   width: var(--sun-size);
   height: var(--sun-size);
   border-radius: 50%;
-  transform: translate(-50%, calc(-50% - var(--rise) * 17vh));
+  /* rise 0: centre 0.64 size below the horizon (fully hidden behind land).
+     rise 1: centre 0.68 size above it, with a clear gap under the disc. */
+  transform: translate(-50%, -50%) translateY(calc((0.64 - var(--rise) * 1.32) * var(--sun-size)));
   background: radial-gradient(
-    circle at 50% 50%,
-    #fffbe8 0%,
-    #ffe6a8 20%,
-    #ffbc6e 42%,
-    rgba(255, 146, 92, 0.62) 60%,
-    rgba(255, 130, 86, 0) 74%
+    circle at 50% 44%,
+    #fffcee 0%,
+    #ffefc4 24%,
+    #ffd894 48%,
+    #fdb46f 70%,
+    #f0905f 88%,
+    #e67f58 100%
   );
   box-shadow:
-    0 0 60px 18px rgba(255, 176, 104, 0.5),
-    0 0 150px 60px rgba(255, 140, 90, 0.26);
+    inset 0 0 26px 4px rgba(255, 246, 214, 0.5),
+    0 0 26px 5px rgba(255, 184, 116, 0.42),
+    0 0 70px 16px rgba(255, 146, 96, 0.22);
   will-change: transform;
 }
 
-.dawn__horizon {
+.dawn__haze {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  top: calc(var(--horizon) - 10vh);
+  height: 20vh;
+  background:
+    radial-gradient(ellipse 46% 72% at var(--sun-x) 68%, rgba(255, 212, 154, 0.44) 0%, rgba(255, 168, 112, 0.2) 44%, transparent 74%),
+    linear-gradient(180deg, transparent 0%, rgba(255, 196, 144, 0.14) 52%, rgba(255, 222, 176, 0.3) 100%);
+  mix-blend-mode: screen;
+  opacity: calc(0.25 + 0.75 * var(--rise));
+}
+
+.dawn__ridge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - var(--horizon));
+  pointer-events: none;
+}
+
+.dawn__ridge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dawn__ridge--wide {
+  display: block;
+}
+
+.dawn__ridge--tall {
+  display: none;
+}
+
+.dawn__ridge--far.dawn__ridge--wide {
+  height: 13vh;
+}
+
+.dawn__ridge--mid.dawn__ridge--wide {
+  height: 8vh;
+}
+
+.dawn__ridge--far.dawn__ridge--tall {
+  height: 10vh;
+}
+
+.dawn__ridge--mid.dawn__ridge--tall {
+  height: 6vh;
+}
+
+.dawn__land {
   position: absolute;
   left: 0;
   right: 0;
   top: var(--horizon);
-  height: calc(100% - var(--horizon));
-  border-top: 1px solid rgba(255, 226, 186, 0.62);
+  bottom: 0;
+  background:
+    radial-gradient(ellipse 36% 46% at var(--sun-x) 0%, rgba(255, 170, 112, 0.22) 0%, rgba(160, 74, 86, 0.1) 42%, transparent 72%),
+    linear-gradient(180deg, #1b1029 0%, #0d0a1c 30%, #05060f 72%, #03040a 100%);
+}
+
+.dawn__land::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
   background: linear-gradient(
-    180deg,
-    rgba(255, 196, 136, 0.42) 0%,
-    rgba(124, 52, 76, 0.56) 10%,
-    rgba(24, 12, 34, 0.86) 42%,
-    rgba(4, 5, 15, 0.96) 100%
+    90deg,
+    transparent 0%,
+    rgba(255, 205, 152, 0.32) 28%,
+    rgba(255, 228, 186, 0.72) var(--sun-x),
+    rgba(255, 205, 152, 0.32) 86%,
+    transparent 100%
   );
-  box-shadow: 0 -18px 60px rgba(255, 150, 100, 0.3);
+  opacity: calc(0.45 + 0.55 * var(--rise));
 }
 
 .atmosphere__vignette {
@@ -534,6 +662,7 @@ body.is-started .story::before {
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform 0.45s var(--ease-out),
@@ -705,6 +834,7 @@ body.is-started .topbar {
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition:
     background-color 0.35s ease,
@@ -742,69 +872,6 @@ body.is-started .topbar {
 
 .icon-btn[hidden] {
   display: none !important;
-}
-
-/* ---------- Progress rail ---------- */
-.progress-rail {
-  position: fixed;
-  top: 50%;
-  left: clamp(13px, 2.3vw, 36px);
-  z-index: 45;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 11px;
-  height: clamp(170px, 34vh, 310px);
-  transform: translateY(-50%);
-  direction: ltr;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 1.2s ease 0.6s;
-}
-
-body.is-started .progress-rail {
-  opacity: 1;
-}
-
-.progress-rail__index {
-  flex: none;
-  font-size: 0.66rem;
-  font-weight: 500;
-  line-height: 1;
-  color: rgba(255, 232, 205, 0.82);
-}
-
-.progress-rail__index--total {
-  color: rgba(232, 222, 216, 0.38);
-}
-
-.progress-rail__track {
-  position: relative;
-  flex: 1;
-  width: 1.5px;
-  background: rgba(255, 240, 225, 0.16);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.progress-rail__fill {
-  position: absolute;
-  inset: 0;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #ffe9c4 0%, var(--gold) 55%, #d98963 100%);
-  transform-origin: 50% 0%;
-  transform: scaleY(0);
-  will-change: transform;
-}
-
-.progress-rail__chapter {
-  flex: none;
-  writing-mode: vertical-rl;
-  font-size: 0.68rem;
-  font-weight: 500;
-  line-height: 1;
-  color: rgba(240, 228, 218, 0.58);
-  white-space: nowrap;
 }
 
 /* ---------- Scroll cue ---------- */
@@ -1529,8 +1596,8 @@ body.is-started .progress-rail {
   .scene-copy {
     top: auto;
     bottom: calc(max(9vh, env(safe-area-inset-bottom) + 54px));
-    left: 22px;
-    right: 22px;
+    left: max(22px, env(safe-area-inset-left));
+    right: max(22px, env(safe-area-inset-right));
     width: auto;
     height: auto;
     display: block;
@@ -1556,8 +1623,8 @@ body.is-started .progress-rail {
   .scene-copy--0 {
     top: auto;
     bottom: calc(max(9vh, env(safe-area-inset-bottom) + 56px));
-    left: 20px;
-    right: 20px;
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
     width: auto;
     height: auto;
     display: block;
@@ -1619,19 +1686,39 @@ body.is-started .progress-rail {
     line-height: 1.8;
   }
 
-  /* Sunrise on mobile: keep horizon and sun inside the viewport, above copy */
+  /* Sunrise on portrait phones: dedicated composition with the sun centred
+     above the horizon, ridges fitted to a narrow frame, and the final copy
+     sitting on the dark land below the horizon. */
   .atmosphere__dawn {
-    --horizon: 60%;
+    --horizon: 48%;
     --sun-x: 50%;
-    --sun-size: clamp(120px, 36vw, 190px);
+    --sun-size: clamp(124px, 34vw, 162px);
+  }
+
+  .dawn__ridge--wide {
+    display: none;
+  }
+
+  .dawn__ridge--tall {
+    display: block;
+  }
+
+  .dawn__land {
+    background:
+      radial-gradient(ellipse 62% 30% at var(--sun-x) 0%, rgba(255, 170, 112, 0.24) 0%, rgba(160, 74, 86, 0.1) 44%, transparent 74%),
+      linear-gradient(180deg, #1b1029 0%, #0d0a1c 26%, #05060f 68%, #03040a 100%);
   }
 
   .fortune-controls {
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + 6px);
     gap: 8px;
+    width: 100%;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
   }
 
   .fortune-controls .btn {
+    min-height: 48px;
     padding: 11px 18px;
     font-size: 0.84rem;
   }
@@ -1649,6 +1736,7 @@ body.is-started .progress-rail {
   }
 
   .fortune-cta {
+    min-height: 48px;
     margin-top: 20px;
     padding: 13px 26px;
     font-size: 0.94rem;
@@ -1711,6 +1799,7 @@ body.is-started .progress-rail {
   }
 
   .final-replay {
+    min-height: 46px;
     margin-top: 14px;
     padding: 10px 20px;
     font-size: 0.83rem;
@@ -1718,7 +1807,7 @@ body.is-started .progress-rail {
 
   /* top bar */
   .topbar {
-    padding: calc(max(11px, env(safe-area-inset-top)) + 4px) 16px 8px;
+    padding: calc(max(11px, env(safe-area-inset-top)) + 4px) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
   }
 
   .topbar__mark {
@@ -1735,28 +1824,13 @@ body.is-started .progress-rail {
   }
 
   .icon-btn {
-    width: 39px;
-    height: 39px;
+    width: 44px;
+    height: 44px;
   }
 
   .icon-btn svg {
     width: 17px;
     height: 17px;
-  }
-
-  /* progress rail: quieter, only a hairline on the edge */
-  .progress-rail {
-    left: 9px;
-    height: clamp(120px, 22vh, 190px);
-    gap: 8px;
-  }
-
-  .progress-rail__index {
-    font-size: 0.6rem;
-  }
-
-  .progress-rail__chapter {
-    display: none;
   }
 
   .scroll-cue {
@@ -1897,8 +1971,8 @@ body.is-started .progress-rail {
   }
   /* Keep the sun and horizon above the taller final copy on narrow phones. */
   .atmosphere__dawn {
-    --horizon: 53%;
-    --sun-size: clamp(108px, 31vw, 150px);
+    --horizon: 45%;
+    --sun-size: clamp(116px, 34vw, 140px);
   }
   .fortune-panel {
     padding-left: 17px;
@@ -1993,11 +2067,6 @@ body.is-started .progress-rail {
     font-size: 0.8rem;
   }
 
-  .progress-rail {
-    height: 44vh;
-    left: 14px;
-  }
-
   .scene-copy--0 {
     left: 44px;
     width: min(43vw, 560px);
@@ -2008,10 +2077,6 @@ body.is-started .progress-rail {
   }
   .opening__title {
     font-size: clamp(2rem, 4.8vw, 3.2rem);
-  }
-
-  .progress-rail__chapter {
-    display: none;
   }
 
   .scroll-cue {
@@ -2135,7 +2200,6 @@ body.is-started .progress-rail {
     --line: rgba(233, 199, 143, 0.5);
   }
   .topbar__year,
-  .progress-rail__chapter,
   .brand__sub,
   .brands__title,
   .intro__hint,

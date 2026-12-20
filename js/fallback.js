@@ -766,13 +766,16 @@ export class FallbackScene {
     const openEase = smootherstep(0, 1, clamp01(this.openProgress || 0)) * (1 - closing);
     const pageFade = smoothstep(0.42, 0.92, openEase);
 
-    const wideScale = compact ? 1 : aspect > 2 ? 1.42 : aspect >= 1.5 ? 1.14 : 1;
-    const readScale = compact ? 1 + 2.0 * reading : 1 + 0.72 * reading;
-    const scale = (0.6 + 0.4 * appearEase) * (1 - disappear) * wideScale * readScale;
-    const unit = ppu * scale;
-
     const W = 1.25;
     const H = 1.6;
+    const wideScale = compact ? 1 : aspect > 2 ? 1.42 : aspect >= 1.5 ? 1.14 : 1;
+    const baseScale = (0.6 + 0.4 * appearEase) * (1 - disappear) * wideScale;
+    // Compact reading view fits the complete open spread to the viewport width
+    // and keeps it centred; desktop keeps its existing closer framing.
+    const fitScale = ((2 * camZ * Math.tan(21 * DEG) * aspect) * 0.9 / (2 * W)) * (1 - disappear);
+    const scale = compact ? baseScale + (fitScale - baseScale) * reading : baseScale * (1 + 0.72 * reading);
+    const unit = ppu * scale;
+
     const top = -H / 2;
     const bob = Math.sin(t * 0.5) * 0.07 * appear * (1 - reading);
 
@@ -794,7 +797,7 @@ export class FallbackScene {
     ctx.translate(cx, cy - bob * unit);
     ctx.scale(unit, unit);
     ctx.rotate(0.018 * Math.sin(t * 0.27));
-    const offsetX = -W * 0.24 * (1 - openEase) - (compact ? W * 0.49 * reading : 0);
+    const offsetX = -W * 0.24 * (1 - openEase);
     ctx.translate(offsetX, 0);
 
     // Back cover
@@ -1082,7 +1085,7 @@ export class FallbackScene {
     ctx.textBaseline = 'middle';
 
     // title
-    const titleSize = Math.max(9, pw * 0.075);
+    const titleSize = Math.max(9, pw * (this.compact ? 0.082 : 0.075));
     ctx.font = `700 ${titleSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
     ctx.fillStyle = '#46201f';
     ctx.textAlign = 'center';
@@ -1092,8 +1095,8 @@ export class FallbackScene {
     this._spark(ctx, centerX, py0 + ph * 0.19, pw * 0.016, 'rgba(148,100,52,0.86)');
 
     // poem
-    const bodySize = Math.max(9, pw * 0.072);
-    const lineHeight = bodySize * 1.75;
+    const bodySize = Math.max(9, pw * (this.compact ? 0.076 : 0.072));
+    const lineHeight = bodySize * (this.compact ? 1.62 : 1.75);
     ctx.font = `500 ${bodySize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
     ctx.fillStyle = '#3a1c1c';
     ctx.textAlign = 'right';
@@ -1108,7 +1111,7 @@ export class FallbackScene {
     // interpretation
     const meaning = (fortune.interpretation || '').trim();
     if (meaning) {
-      const mSize = Math.max(8, pw * 0.052);
+      const mSize = Math.max(8, pw * (this.compact ? 0.06 : 0.052));
       const mLine = mSize * 1.85;
       ctx.font = `400 ${mSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
       ctx.fillStyle = 'rgba(92,56,40,0.84)';

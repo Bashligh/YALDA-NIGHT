@@ -656,7 +656,7 @@ function wrapLines(ctx, text, maxWidth) {
 }
 
 /** Draw a fortune onto a 800×1024 book page canvas. */
-function drawFortunePage(ctx, fortune) {
+function drawFortunePage(ctx, fortune, compact = false) {
   const width = 800;
   const height = 1024;
   const cx = width / 2;
@@ -668,14 +668,19 @@ function drawFortunePage(ctx, fortune) {
   const inkSoft = 'rgba(92,56,40,0.82)';
   const inkGold = 'rgba(148,100,52,0.86)';
 
-  text(ctx, fortune.title || 'فال حافظ', cx, 130, { size: 44, weight: 700, color: inkMain });
-  divider(ctx, cx, 190, 164, inkGold);
+  text(ctx, fortune.title || 'فال حافظ', cx, compact ? 96 : 130, { size: compact ? 42 : 44, weight: 700, color: inkMain });
+  divider(ctx, cx, compact ? 140 : 190, compact ? 164 : 164, inkGold);
 
   // Poem text: RTL, comfortable size, auto-fitted so no line is ever cut off.
-  const poemTop = 244;
-  const poemBottom = 808;
-  const maxWidth = 608;
-  let poemSize = 42;
+  // The compact page uses larger type and wider margins because the whole
+  // open book is shown at once on a phone, making each page smaller on screen.
+  const poemTop = compact ? 170 : 244;
+  const poemBottom = compact ? 620 : 808;
+  const maxWidth = compact ? 672 : 608;
+  const rightX = compact ? 736 : 706;
+  let poemSize = compact ? 54 : 42;
+  const poemMin = compact ? 34 : 24;
+  const poemLeading = compact ? 1.58 : 1.78;
   let poemLines = [];
   let poemLineHeight = 0;
   do {
@@ -683,10 +688,10 @@ function drawFortunePage(ctx, fortune) {
     ctx.font = `500 ${poemSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
     poemLines = wrapLines(ctx, fortune.text || '', maxWidth);
     ctx.restore();
-    poemLineHeight = Math.round(poemSize * 1.78);
+    poemLineHeight = Math.round(poemSize * poemLeading);
     if (poemLines.length * poemLineHeight <= poemBottom - poemTop) break;
     poemSize -= 2;
-  } while (poemSize > 24);
+  } while (poemSize > poemMin);
 
   ctx.save();
   ctx.font = `500 ${poemSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
@@ -695,56 +700,60 @@ function drawFortunePage(ctx, fortune) {
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   const blockHeight = poemLines.length * poemLineHeight;
-  const leadIn = Math.min(40, Math.max(0, (poemBottom - poemTop - blockHeight) * 0.18));
+  const leadIn = Math.min(compact ? 18 : 40, Math.max(0, (poemBottom - poemTop - blockHeight) * (compact ? 0.1 : 0.18)));
   let y = poemTop + leadIn + poemLineHeight * 0.5;
   for (const line of poemLines) {
-    ctx.fillText(line, 706, y);
+    ctx.fillText(line, rightX, y);
     y += poemLineHeight;
   }
   ctx.restore();
 
   // Interpretation under the poem, auto-fitted too.
   const meaning = (fortune.interpretation || '').trim();
-  const meaningTop = Math.max(y + 24, 616);
+  const meaningTop = Math.max(y + (compact ? 16 : 24), compact ? 566 : 616);
+  const meaningBottom = compact ? 904 : 922;
+  const meaningMaxWidth = compact ? 636 : 556;
   if (meaning) {
-    let size = 30;
+    let size = compact ? 50 : 30;
+    const meaningMin = compact ? 28 : 20;
     let mLines = [];
     let mLine = 0;
     do {
       ctx.save();
-      ctx.font = `400 ${size}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-      mLines = wrapLines(ctx, meaning, 556);
+      ctx.font = `${compact ? 500 : 400} ${size}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
+      mLines = wrapLines(ctx, meaning, meaningMaxWidth);
       ctx.restore();
-      mLine = Math.round(size * 1.85);
-      if (mLines.length * mLine <= 922 - meaningTop) break;
+      mLine = Math.round(size * (compact ? 1.56 : 1.85));
+      if (mLines.length * mLine <= meaningBottom - meaningTop) break;
       size -= 2;
-    } while (size > 20);
+    } while (size > meaningMin);
 
     ctx.save();
-    ctx.font = `400 ${size}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-    ctx.fillStyle = inkSoft;
+    ctx.font = `${compact ? 500 : 400} ${size}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
+    ctx.fillStyle = compact ? '#543026' : inkSoft;
     ctx.direction = 'rtl';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     let my = meaningTop + mLine * 0.5;
     // thin accent rule beside the interpretation
+    const ruleX = compact ? 750 : 722;
     ctx.strokeStyle = 'rgba(170,110,58,0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(722, my - mLine * 0.38);
-    ctx.lineTo(722, Math.min(930, my + (mLines.length - 1) * mLine + mLine * 0.38));
+    ctx.moveTo(ruleX, my - mLine * 0.38);
+    ctx.lineTo(ruleX, Math.min(meaningBottom + 8, my + (mLines.length - 1) * mLine + mLine * 0.38));
     ctx.stroke();
     for (const line of mLines) {
-      if (my > 924) break;
-      ctx.fillText(line, 706, my);
+      if (my > meaningBottom + 2) break;
+      ctx.fillText(line, rightX, my);
       my += mLine;
     }
     ctx.restore();
   }
 
-  sparkle(ctx, cx, 956, 12, inkGold, 0.8);
-  sparkle(ctx, cx - 30, 956, 5, inkGold, 0.5);
-  sparkle(ctx, cx + 30, 956, 5, inkGold, 0.5);
+  sparkle(ctx, cx, compact ? 958 : 956, 12, inkGold, 0.8);
+  sparkle(ctx, cx - 30, compact ? 958 : 956, 5, inkGold, 0.5);
+  sparkle(ctx, cx + 30, compact ? 958 : 956, 5, inkGold, 0.5);
 }
 
 function createGlowTexture(THREE) {
@@ -993,11 +1002,12 @@ export class CosmicBook {
   }
 
   /** Paint the fortune onto the reusable right-page texture. */
-  _applyFortune(fortune) {
+  _applyFortune(fortune, compact = this.compact) {
     this.fortune = fortune || null;
+    this._fortuneCompact = compact;
     const ctx = this.fortuneCanvas.getContext('2d');
     ctx.clearRect(0, 0, 800, 1024);
-    drawFortunePage(ctx, fortune);
+    drawFortunePage(ctx, fortune, Boolean(compact));
     this.fortuneTexture.needsUpdate = true;
     this.rightPageMat.map = this.fortuneTexture;
     this.rightPageMat.needsUpdate = true;
@@ -1010,6 +1020,7 @@ export class CosmicBook {
   setFortune(fortune) {
     if (!fortune) {
       this.fortune = null;
+      this._fortuneCompact = undefined;
       this.pendingFortune = null;
       this.turning = false;
       this.turnPending = false;
@@ -1055,6 +1066,12 @@ export class CosmicBook {
       return;
     }
 
+    // If the layout switched between portrait and landscape after a fortune
+    // was drawn, repaint it with the matching type scale.
+    if (this.fortune && this._fortuneCompact !== compact) {
+      this._applyFortune(this.fortune, compact);
+    }
+
     const { W } = this;
     const t = time * (this.reducedMotion ? 0.25 : 1);
     const appearEase = 1 - Math.pow(1 - appear, 3);
@@ -1082,23 +1099,25 @@ export class CosmicBook {
     const closing = smoothstep(0.83, 0.89, p);
     const openEase = smootherstep(0, 1, clamp01(this.openProgress)) * (1 - closing);
 
-    // Reading view: on wide screens the open book fills the stage; on mobile
-    // the right-hand (fortune) page is enlarged and centred for readability.
-    const readScale = compact ? 1 + 2.0 * reading : 1 + 0.72 * reading;
-    const scale = (0.6 + 0.4 * appearEase) * (1 - disappear) * this.displayScale * readScale;
+    // Reading view: on wide screens the open book fills the stage; on compact
+    // screens the whole spread is fitted to the viewport width (fitScale is
+    // derived from the camera maths) and centred, so neither page is cropped.
+    const baseScale = (0.6 + 0.4 * appearEase) * (1 - disappear) * this.displayScale;
+    const fitTarget = options.fitScale ? options.fitScale * (1 - disappear) : baseScale;
+    const scale = compact ? baseScale + (fitTarget - baseScale) * reading : baseScale * (1 + 0.72 * reading);
 
     this.group.visible = true;
     this.group.scale.setScalar(scale);
-    // Local page positions are scaled by `scale`, so the centring shift must be too.
-    const readShift = compact ? -W * 0.49 * scale * reading : 0;
     this.group.position.set(
-      -W * 0.24 * (1 - openEase) + readShift,
+      -W * 0.24 * (1 - openEase),
       0.07 * Math.sin(t * 0.5) * appear * (1 - reading) + 0.24 * disappear,
       -3.0 * disappear
     );
+    // Flatten the tilt a little on compact reading for less perspective distortion.
+    const tiltX = compact ? -0.13 * (1 - 0.6 * reading) : -0.13;
     this.group.rotation.set(
-      -0.13 + 0.035 * Math.sin(t * 0.34) - 0.16 * disappear,
-      -0.34 * (1 - appearEase) + 0.025 * Math.sin(t * 0.4),
+      tiltX + 0.035 * Math.sin(t * 0.34) - 0.16 * disappear,
+      -0.34 * (1 - appearEase) + (compact ? 0.014 : 0.025) * Math.sin(t * 0.4),
       0.018 * Math.sin(t * 0.27)
     );
 
