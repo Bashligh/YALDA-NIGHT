@@ -28,29 +28,28 @@ export const CONFIG = {
   },
 
   /**
-   * همراهان تجربه.
-   * برای فعال/غیرفعال کردن انجمن کتاب فقط book.enabled را تغییر دهید.
-   * logo: مسیر فایل لوگوی محلی (مثلاً 'assets/images/logo-book.png') یا '' برای جای‌نگهدار متنی.
+   * همراهان تجربه — فقط سه همراه فعلی.
+   * logo: مسیر فایل لوگوی محلی یا '' برای نمایش تایپوگرافیک تمیز.
    */
   associations: {
     ayandeh: {
       enabled: true,
-      name: 'AYANDEH',
-      subtitle: 'Student Scientific Association',
-      dir: 'ltr',
+      name: 'انجمن علمی دانشجویی آینده',
+      subtitle: '',
+      dir: 'rtl',
       logo: '',
     },
     astronomy: {
       enabled: true,
-      name: 'SUMS Astronomy Association',
-      subtitle: 'انجمن نجوم دانشگاه سمنان',
+      name: 'کانون نجوم',
+      subtitle: '',
       dir: 'rtl',
       logo: '',
     },
-    book: {
-      enabled: false,
-      name: 'SUMS Book Association',
-      subtitle: 'انجمن کتاب دانشگاه سمنان',
+    davat: {
+      enabled: true,
+      name: 'نشریه دوات',
+      subtitle: '',
       dir: 'rtl',
       logo: '',
     },

@@ -5,7 +5,15 @@
  * All UI, scroll, fortune and sound logic is shared with the WebGL version.
  */
 import { isCompactLayout } from './config.js';
-import { Z_WIDE, Z_COMPACT, sampleKeys, wideShiftFraction } from './camera.js';
+import {
+  Z_WIDE,
+  Z_COMPACT,
+  sampleKeys,
+  wideShiftFraction,
+  POM_WIDE,
+  POM_COMPACT,
+  sampleOffset,
+} from './camera.js';
 import {
   CONSTELLATION_POINTS,
   CONSTELLATION_EDGES,
@@ -61,8 +69,22 @@ export class FallbackScene {
     this.dpr = 1;
     this.compact = false;
     this.zKeys = Z_WIDE;
+    this.fortune = null;
+    this.reading = 0;
+    this.readingTarget = 0;
+    this._lastTime = 0;
     this._buildModel();
     this.setViewport(window.innerWidth, window.innerHeight);
+  }
+
+  setFortune(fortune) {
+    this.fortune = fortune || null;
+    this.readingTarget = fortune ? 1 : 0;
+  }
+
+  clearFortune() {
+    this.fortune = null;
+    this.readingTarget = 0;
   }
 
   _buildModel() {
@@ -286,6 +308,9 @@ export class FallbackScene {
     const ctx = this.ctx;
     const p = clamp01(progress);
     const t = this.quality.reducedMotion ? time * 0.25 : time;
+    const dt = Math.min(0.05, Math.max(0, time - this._lastTime));
+    this._lastTime = time;
+    this.reading += (this.readingTarget - this.reading) * (1 - Math.exp(-dt * 5.5));
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -330,10 +355,12 @@ export class FallbackScene {
     if (p > 0.6 && smoothstep(0.035, 0.125, p) <= 0) return;
     const { w, h, compact } = this;
     const camZ = sampleKeys(this.zKeys, p);
-    const { cx: cxBase, cy: cyBase, ppu: ppuBase } = this._view(camZ);
+    const { cx: cxBase, cy: cyBase, ppu: ppuBaseRaw } = this._view(camZ);
     const travel = smoothstep(0.4, 0.46, p) * (1 - smoothstep(0.5, 0.57, p));
-    const cx = cxBase + (compact ? 0.11 : 0.35) * travel * ppuBase;
-    const cy = cyBase + 0.06 * travel * ppuBase;
+    const off = sampleOffset(compact ? POM_COMPACT : POM_WIDE, p);
+    const ppuBase = ppuBaseRaw * off[3] * (camZ / Math.max(1, camZ - off[2]));
+    const cx = cxBase + (compact ? 0.11 : 0.35) * travel * ppuBaseRaw + off[0] * ppuBaseRaw;
+    const cy = cyBase + 0.06 * travel * ppuBaseRaw - off[1] * ppuBaseRaw;
 
     /* ---------- Body network (only while the fruit exists) ---------- */
     const assemble = smoothstep(0.008, 0.125, p);
@@ -681,8 +708,16 @@ export class FallbackScene {
 
     const { w, h, compact } = this;
     const aspect = w / h;
-    const camZ = sampleKeys(this.zKeys, p);
-    const { cx, cy, ppu } = this._view(camZ);
+    const reading = clamp01(this.reading || 0);
+    const camZ = sampleKeys(this.zKeys, p) * (1 - (compact ? 0.1 : 0.24) * reading);
+    const view = this._view(camZ);
+    let cx = view.cx;
+    let cy = view.cy;
+    const ppu = view.ppu;
+    if (reading > 0) {
+      if (compact) cy += (h * 0.5 - cy) * reading;
+      else cx += (w * 0.5 - cx) * reading;
+    }
 
     const appearEase = 1 - Math.pow(1 - appear, 3);
     const opening = smoothstep(0.654, 0.742, p);
@@ -692,13 +727,14 @@ export class FallbackScene {
     const pageFade = smoothstep(0.42, 0.92, openLinear);
 
     const wideScale = compact ? 1 : aspect > 2 ? 1.42 : aspect >= 1.5 ? 1.14 : 1;
-    const scale = (0.6 + 0.4 * appearEase) * (1 - disappear) * wideScale;
+    const readScale = compact ? 1 + 2.0 * reading : 1 + 0.72 * reading;
+    const scale = (0.6 + 0.4 * appearEase) * (1 - disappear) * wideScale * readScale;
     const unit = ppu * scale;
 
     const W = 1.25;
     const H = 1.6;
     const top = -H / 2;
-    const bob = Math.sin(t * 0.5) * 0.07 * appear;
+    const bob = Math.sin(t * 0.5) * 0.07 * appear * (1 - reading);
 
     // Halo
     const glowAlpha = appear * (0.2 + 0.42 * openEase) * (1 - disappear) * (0.88 + 0.12 * Math.sin(t * 1.15));
@@ -718,7 +754,7 @@ export class FallbackScene {
     ctx.translate(cx, cy - bob * unit);
     ctx.scale(unit, unit);
     ctx.rotate(0.018 * Math.sin(t * 0.27));
-    const offsetX = -W * 0.24 * (1 - openEase);
+    const offsetX = -W * 0.24 * (1 - openEase) - (compact ? W * 0.49 * reading : 0);
     ctx.translate(offsetX, 0);
 
     // Back cover
@@ -738,7 +774,11 @@ export class FallbackScene {
       ctx.rect(0.012, top, W - 0.012, H);
       ctx.clip();
       ctx.globalAlpha = pageFade;
-      this._pageArt(ctx, 0, top, W, H, false);
+      if (this.fortune) {
+        this._fortuneArt(ctx, unit, offsetX, top, W, H, this.fortune);
+      } else {
+        this._pageArt(ctx, 0, top, W, H, false);
+      }
       ctx.restore();
     }
 
@@ -854,6 +894,84 @@ export class FallbackScene {
       ctx.fillText('تا ستاره‌ای', screenX, screenY + fontSize * 1.28);
       ctx.restore();
     }
+  }
+
+  _wrapLines(ctx, text, maxWidth) {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  /** Draw the fortune in screen-pixel space, aligned to the right-hand page. */
+  _fortuneArt(ctx, unit, offsetX, top, W, H, fortune) {
+    ctx.save();
+    ctx.scale(1 / unit, 1 / unit);
+    const px0 = offsetX * unit;
+    const py0 = top * unit;
+    const pw = W * unit;
+    const ph = H * unit;
+    const pad = pw * 0.14;
+    const maxWidth = pw - pad * 2;
+    const centerX = px0 + pw / 2;
+    const rightX = px0 + pw - pad;
+
+    ctx.direction = 'rtl';
+    ctx.textBaseline = 'middle';
+
+    // title
+    const titleSize = Math.max(9, pw * 0.075);
+    ctx.font = `700 ${titleSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
+    ctx.fillStyle = '#46201f';
+    ctx.textAlign = 'center';
+    ctx.fillText(fortune.title || 'فال شب یلدا', centerX, py0 + ph * 0.13);
+
+    // divider sparkle
+    this._spark(ctx, centerX, py0 + ph * 0.19, pw * 0.016, 'rgba(148,100,52,0.86)');
+
+    // poem
+    const bodySize = Math.max(9, pw * 0.072);
+    const lineHeight = bodySize * 1.75;
+    ctx.font = `500 ${bodySize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
+    ctx.fillStyle = '#3a1c1c';
+    ctx.textAlign = 'right';
+    const lines = this._wrapLines(ctx, fortune.text || '', maxWidth);
+    let y = py0 + ph * 0.3;
+    for (const line of lines) {
+      if (y > py0 + ph * 0.72) break;
+      ctx.fillText(line, rightX, y);
+      y += lineHeight;
+    }
+
+    // interpretation
+    const meaning = (fortune.interpretation || '').trim();
+    if (meaning) {
+      const mSize = Math.max(8, pw * 0.052);
+      const mLine = mSize * 1.85;
+      ctx.font = `400 ${mSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
+      ctx.fillStyle = 'rgba(92,56,40,0.84)';
+      const mLines = this._wrapLines(ctx, meaning, maxWidth * 0.92);
+      let my = y + mLine * 0.5;
+      if (my + (mLines.length - 1) * mLine > py0 + ph * 0.93) {
+        my = Math.max(my, py0 + ph * 0.93 - (mLines.length - 1) * mLine);
+      }
+      for (const line of mLines) {
+        if (my > py0 + ph * 0.94) break;
+        ctx.fillText(line, rightX, my);
+        my += mLine;
+      }
+    }
+    ctx.restore();
   }
 
   dispose() {

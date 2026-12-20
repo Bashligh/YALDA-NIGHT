@@ -25,7 +25,11 @@
   <main id="experience" aria-label="از دانه‌ای تا ستاره‌ای؛ تجربه‌ی تعاملی یلدا">
     <!-- پس‌زمینه‌ی جوی: آسمان، سپیده‌دم، وینیت و دانه‌ی فیلم (لایه‌های مستقل برای ترتیب درست z) -->
     <div class="atmosphere" aria-hidden="true"></div>
-    <div class="atmosphere__dawn" id="dawn" aria-hidden="true"></div>
+    <div class="atmosphere__dawn" id="dawn" aria-hidden="true">
+      <div class="dawn__glow"></div>
+      <div class="dawn__sun"></div>
+      <div class="dawn__horizon"></div>
+    </div>
     <div class="atmosphere__vignette" aria-hidden="true"></div>
     <div class="atmosphere__grain" aria-hidden="true"></div>
 
@@ -35,10 +39,23 @@
 
     <!-- متن صحنه‌ها؛ ظاهر و ناپدیدشدن‌شان با تایم‌لاین GSAP هم‌گام است -->
     <div class="story" id="story">
-      <section class="scene-copy scene-copy--1" data-copy="scene-1" aria-label="صحنه‌ی یکم: آغاز شب">
+      <!-- Opening: the first frame of the scroll narrative, not a separate page -->
+      <section class="scene-copy scene-copy--0 opening" data-copy="opening" aria-label="آغاز: از دانه‌ای تا ستاره‌ای">
+        <div class="scene-copy__inner">
+          <p class="opening__kicker">یلدای ۱۴۰۵</p>
+          <h1 class="opening__title">
+            <span>از دانه‌ای</span>
+            <span class="opening__title-gold">تا ستاره‌ای</span>
+          </h1>
+          <p class="opening__latin" dir="ltr">FROM SEED TO STAR</p>
+          <p class="opening__lead">سفری کوتاه از دل یک انار، تا فراخنای یک آسمان.</p>
+          <p class="opening__credit">با همراهی انجمن علمی دانشجویی آینده · کانون نجوم · نشریه دوات</p>
+        </div>
+      </section>
+
+      <section class="scene-copy scene-copy--1" data-copy="scene-1" aria-label="آغاز شب">
         <div class="scene-copy__inner">
           <p class="kicker">
-            <span class="kicker__num">۰۱</span>
             <span class="kicker__line" aria-hidden="true"></span>
             <span>آغاز شب</span>
           </p>
@@ -46,10 +63,9 @@
         </div>
       </section>
 
-      <section class="scene-copy scene-copy--2" data-copy="scene-2" aria-label="صحنه‌ی دوم: دانه‌های نور">
+      <section class="scene-copy scene-copy--2" data-copy="scene-2" aria-label="دانه‌های نور">
         <div class="scene-copy__inner">
           <p class="kicker">
-            <span class="kicker__num">۰۲</span>
             <span class="kicker__line" aria-hidden="true"></span>
             <span>دانه‌های نور</span>
           </p>
@@ -57,10 +73,9 @@
         </div>
       </section>
 
-      <section class="scene-copy scene-copy--3" data-copy="scene-3" aria-label="صحنه‌ی سوم: از دانه تا ستاره">
+      <section class="scene-copy scene-copy--3" data-copy="scene-3" aria-label="از دانه تا ستاره">
         <div class="scene-copy__inner">
           <p class="kicker">
-            <span class="kicker__num">۰۳</span>
             <span class="kicker__line" aria-hidden="true"></span>
             <span>از دانه تا ستاره</span>
           </p>
@@ -68,10 +83,9 @@
         </div>
       </section>
 
-      <section class="scene-copy scene-copy--4" data-copy="scene-4" aria-label="صحنه‌ی چهارم: قصه‌های شب بلند">
+      <section class="scene-copy scene-copy--4" data-copy="scene-4" aria-label="قصه‌های شب بلند">
         <div class="scene-copy__inner">
           <p class="kicker">
-            <span class="kicker__num">۰۴</span>
             <span class="kicker__line" aria-hidden="true"></span>
             <span>قصه‌های شب بلند</span>
           </p>
@@ -86,10 +100,9 @@
         </div>
       </section>
 
-      <section class="scene-copy scene-copy--5" data-copy="scene-5" aria-label="صحنه‌ی پنجم: روشنایی فردا">
+      <section class="scene-copy scene-copy--5" data-copy="scene-5" aria-label="روشنایی فردا">
         <div class="scene-copy__inner">
           <p class="kicker" data-final-part>
-            <span class="kicker__num">۰۵</span>
             <span class="kicker__line" aria-hidden="true"></span>
             <span>روشنایی فردا</span>
           </p>
@@ -144,13 +157,11 @@
       </div>
     </header>
 
-    <!-- نشانگر پیشرفت عمودی -->
+    <!-- نشانگر پیشرفت عمودی، بدون شماره‌گذاری -->
     <aside class="progress-rail" id="progress-rail" aria-label="پیشرفت داستان">
-      <span class="progress-rail__index" id="scene-current">۰۱</span>
       <div class="progress-rail__track" id="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="پیشرفت تجربه">
         <span class="progress-rail__fill" id="progress-fill"></span>
       </div>
-      <span class="progress-rail__index progress-rail__index--total">۰۵</span>
       <span class="progress-rail__chapter" id="scene-label">آغاز شب</span>
     </aside>
 
@@ -160,89 +171,24 @@
       <i class="scroll-cue__line"></i>
     </div>
 
-    <!-- کارت فال: مثل صفحه‌ای که از کتاب بیرون می‌آید -->
-    <div class="fortune-shell" id="fortune-shell">
-      <section class="fortune-panel" id="fortune-panel" role="region" aria-label="فال شب یلدا" aria-live="polite" tabindex="-1">
-        <div class="fortune-ornament" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2.5c.6 5.4 4.1 8.9 9.5 9.5-5.4.6-8.9 4.1-9.5 9.5-.6-5.4-4.1-8.9-9.5-9.5 5.4-.6 8.9-4.1 9.5-9.5Z"/>
-          </svg>
-        </div>
-        <button class="fortune-close" id="fortune-close" type="button" aria-label="بستن فال و بازگشت به کتاب" title="بستن">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-            <path d="m6 6 12 12M18 6 6 18"/>
-          </svg>
-        </button>
-
-        <p class="fortune-kicker" data-fortune-part>فالِ تو از دل این شب</p>
-        <h2 class="fortune-title" data-fortune-part>
-          <span id="fortune-title"></span>
-          <span class="fortune-id" id="fortune-id" dir="ltr"></span>
-        </h2>
-        <div class="fortune-divider" data-fortune-part aria-hidden="true">
-          <span></span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.5 4.8 3.7 8 8.5 8.5-4.8.5-8 3.7-8.5 8.5-.5-4.8-3.7-8-8.5-8.5C8.3 11 11.5 7.8 12 3Z"/></svg>
-          <span></span>
-        </div>
-        <p class="fortune-text" id="fortune-text" data-fortune-part></p>
-        <p class="fortune-meaning" id="fortune-meaning" data-fortune-part></p>
-
-        <div class="fortune-actions">
-          <button class="btn btn--ink" id="another-fortune" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 11a8 8 0 0 0-14.7-4"/>
-              <path d="M4 4v4h4"/>
-              <path d="M4 13a8 8 0 0 0 14.7 4"/>
-              <path d="M20 20v-4h-4"/>
-            </svg>
-            <span>فال دیگری</span>
-          </button>
-          <button class="btn btn--quiet" id="fortune-back" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 6.2C10 4.7 7.6 4.2 4.2 4.2v13.6c3.4 0 5.8.5 7.8 2 2-1.5 4.4-2 7.8-2V4.2c-3.4 0-5.8.5-7.8 2Z"/>
-              <path d="M12 6.2v13.6"/>
-            </svg>
-            <span>بازگشت به کتاب</span>
-          </button>
-        </div>
-      </section>
-    </div>
-
-    <!-- پرده‌ی آغاز؛ با کلیک روی «آغاز شب» کنار می‌رود -->
-    <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title">
-      <div class="intro__stars" aria-hidden="true"></div>
-      <div class="intro__orbit" aria-hidden="true">
-        <span class="intro__orbit-ring intro__orbit-ring--1"></span>
-        <span class="intro__orbit-ring intro__orbit-ring--2"></span>
-        <span class="intro__orbit-ring intro__orbit-ring--3"></span>
-        <span class="intro__orbit-dot intro__orbit-dot--1"></span>
-        <span class="intro__orbit-dot intro__orbit-dot--2"></span>
-        <span class="intro__orbit-seed"></span>
-      </div>
-
-      <div class="intro__content">
-        <p class="intro__kicker" data-intro>یلدای ۱۴۰۵ <span aria-hidden="true">·</span> یک تجربه‌ی تعاملی</p>
-        <h1 class="intro__title" id="intro-title">
-          <span class="intro__line"><span data-intro-line>از دانه‌ای</span></span>
-          <span class="intro__line intro__line--gold"><span data-intro-line>تا ستاره‌ای</span></span>
-        </h1>
-        <p class="intro__latin" data-intro dir="ltr">FROM SEED TO STAR</p>
-        <p class="intro__lead" data-intro>سفری کوتاه از دل یک انار، تا فراخنای یک آسمان.</p>
-        <button class="btn btn--gold intro__start" id="start-btn" type="button" disabled data-intro>
-          <span class="btn__label" id="start-label">در حال گشودن آسمان…</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M19 12H5"/>
-            <path d="m11 6-6 6 6 6"/>
-          </svg>
-        </button>
-        <p class="intro__hint" data-intro>صدا ملایم است و با «آغاز شب» شروع می‌شود؛ هر زمان می‌توانید آن را خاموش کنید.</p>
-      </div>
-
-      <p class="intro__credit" data-intro dir="rtl">
-        <span dir="ltr">AYANDEH</span>
-        <span class="intro__credit-x" aria-hidden="true">×</span>
-        <span dir="ltr">SUMS Astronomy Association</span>
-      </p>
+    <!-- کنترل‌های فال: فقط دو دکمه؛ متن فال روی خود کتاب نقش می‌بندد -->
+    <div class="fortune-controls" id="fortune-controls" aria-hidden="true" inert>
+      <button class="btn btn--gold" id="another-fortune" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 11a8 8 0 0 0-14.7-4"/>
+          <path d="M4 4v4h4"/>
+          <path d="M4 13a8 8 0 0 0 14.7 4"/>
+          <path d="M20 20v-4h-4"/>
+        </svg>
+        <span>فال دیگری</span>
+      </button>
+      <button class="btn btn--ghost" id="fortune-back" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 6.2C10 4.7 7.6 4.2 4.2 4.2v13.6c3.4 0 5.8.5 7.8 2 2-1.5 4.4-2 7.8-2V4.2c-3.4 0-5.8.5-7.8 2Z"/>
+          <path d="M12 6.2v13.6"/>
+        </svg>
+        <span>بازگشت به کتاب</span>
+      </button>
     </div>
   </main>
 

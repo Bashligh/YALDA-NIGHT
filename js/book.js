@@ -503,6 +503,89 @@ function createPageTexture(THREE, side) {
   return texture;
 }
 
+/** Break Persian text into lines that fit maxWidth (splits on spaces). */
+function wrapLines(ctx, text, maxWidth) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** Draw a fortune onto a 800×1024 book page canvas. */
+function drawFortunePage(ctx, fortune) {
+  const width = 800;
+  const height = 1024;
+  const cx = width / 2;
+
+  paperBase(ctx, width, height, 0x51de1, 'right');
+  drawPageFrame(ctx, 'rgba(144,96,50,0.34)');
+
+  const inkMain = '#46201f';
+  const inkSoft = 'rgba(92,56,40,0.82)';
+  const inkGold = 'rgba(148,100,52,0.86)';
+
+  text(ctx, fortune.title || 'فال شب یلدا', cx, 132, { size: 46, weight: 700, color: inkMain });
+  divider(ctx, cx, 196, 164, inkGold);
+
+  // Main poem text, RTL, comfortable size and generous line spacing.
+  ctx.save();
+  ctx.font = '500 40px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif';
+  ctx.fillStyle = inkMain;
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const maxWidth = 612;
+  const lines = wrapLines(ctx, fortune.text || '', maxWidth);
+  const lineHeight = 72;
+  let y = 300;
+  const maxY = 760;
+  for (const line of lines) {
+    if (y > maxY) break;
+    ctx.fillText(line, 706, y);
+    y += lineHeight;
+  }
+  ctx.restore();
+
+  const meaning = (fortune.interpretation || '').trim();
+  if (meaning) {
+    ctx.save();
+    ctx.font = '400 30px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif';
+    ctx.fillStyle = inkSoft;
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    const mLines = wrapLines(ctx, meaning, 560);
+    let my = Math.min(Math.max(y + 44, 610), 800);
+    // thin accent rule beside the interpretation
+    ctx.strokeStyle = 'rgba(170,110,58,0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(720, my - 22);
+    ctx.lineTo(720, my + (mLines.length - 1) * 56 + 22);
+    ctx.stroke();
+    for (const line of mLines) {
+      if (my > 900) break;
+      ctx.fillText(line, 706, my);
+      my += 56;
+    }
+    ctx.restore();
+  }
+
+  sparkle(ctx, cx, 944, 13, inkGold, 0.82);
+  sparkle(ctx, cx - 32, 944, 5, inkGold, 0.55);
+  sparkle(ctx, cx + 32, 944, 5, inkGold, 0.55);
+}
+
 function createGlowTexture(THREE) {
   const size = 256;
   const canvas = makeCanvas(size, size);
@@ -533,6 +616,8 @@ export class CosmicBook {
     this.H = 1.6;
     this.T = 0.11;
     this.displayScale = 1;
+    this.compact = false;
+    this.fortune = null;
 
     this.group = new THREE.Group();
     this.group.visible = false;
@@ -546,7 +631,17 @@ export class CosmicBook {
     const coverTexture = createCoverTexture(THREE);
     const pageTextureLeft = createPageTexture(THREE, 'left');
     const pageTextureRight = createPageTexture(THREE, 'right');
+    this.defaultRightTexture = pageTextureRight;
     this.textures = [coverTexture, pageTextureLeft, pageTextureRight];
+
+    // Reusable canvas/texture for rendering a chosen fortune onto the page.
+    this.fortuneCanvas = makeCanvas(800, 1024);
+    this.fortuneTexture = new THREE.CanvasTexture(this.fortuneCanvas);
+    this.fortuneTexture.colorSpace = THREE.SRGBColorSpace;
+    this.fortuneTexture.generateMipmaps = false;
+    this.fortuneTexture.minFilter = THREE.LinearFilter;
+    this.fortuneTexture.magFilter = THREE.LinearFilter;
+    this.fortuneTexture.anisotropy = 8;
 
     const paper = new THREE.MeshStandardMaterial({
       color: 0xe0cdaf,
@@ -711,13 +806,31 @@ export class CosmicBook {
     // Kept for a consistent stage interface; the book uses standard materials.
   }
 
+  /** Draw a fortune on the right-hand page, or restore the default page. */
+  setFortune(fortune) {
+    this.fortune = fortune || null;
+    if (!fortune) {
+      this.rightPageMat.map = this.defaultRightTexture;
+      this.rightPageMat.needsUpdate = true;
+      return;
+    }
+    const ctx = this.fortuneCanvas.getContext('2d');
+    ctx.clearRect(0, 0, 800, 1024);
+    drawFortunePage(ctx, fortune);
+    this.fortuneTexture.needsUpdate = true;
+    this.rightPageMat.map = this.fortuneTexture;
+    this.rightPageMat.needsUpdate = true;
+  }
+
   /**
    * @param {number} p پیشرفت ۰ تا ۱
    * @param {number} time ثانیه
    */
-  update(p, time) {
+  update(p, time, options = {}) {
     const appear = smoothstep(0.612, 0.68, p);
     const disappear = smootherstep(0.876, 0.932, p);
+    const reading = clamp01(options.reading || 0);
+    const compact = options.compact !== undefined ? Boolean(options.compact) : this.compact;
 
     if (p <= 0.61 || p >= 0.935 || appear <= 0.0005) {
       this.group.visible = false;
@@ -733,13 +846,18 @@ export class CosmicBook {
     const openLinear = clamp01(opening * (1 - closing));
     const openEase = smootherstep(0, 1, openLinear);
 
-    const scale = (0.6 + 0.4 * appearEase) * (1 - disappear) * this.displayScale;
+    // Reading view: on wide screens the open book fills the stage; on mobile
+    // the right-hand (fortune) page is enlarged and centred for readability.
+    const readScale = compact ? 1 + 2.0 * reading : 1 + 0.72 * reading;
+    const scale = (0.6 + 0.4 * appearEase) * (1 - disappear) * this.displayScale * readScale;
 
     this.group.visible = true;
     this.group.scale.setScalar(scale);
+    // Local page positions are scaled by `scale`, so the centring shift must be too.
+    const readShift = compact ? -W * 0.49 * scale * reading : 0;
     this.group.position.set(
-      -W * 0.24 * (1 - openEase),
-      0.07 * Math.sin(t * 0.5) * appear + 0.24 * disappear,
+      -W * 0.24 * (1 - openEase) + readShift,
+      0.07 * Math.sin(t * 0.5) * appear * (1 - reading) + 0.24 * disappear,
       -3.0 * disappear
     );
     this.group.rotation.set(
@@ -786,6 +904,7 @@ export class CosmicBook {
     this.ribbonMat.dispose();
     this.glowMat.dispose();
     this.bandMaterial.dispose();
+    this.fortuneTexture.dispose();
     this.textures.forEach((texture) => texture.dispose());
   }
 }

@@ -23,6 +23,7 @@ export function createStory({ reducedMotion = false } = {}) {
   let rawProgress = 0;
 
   const copies = {
+    s0: $('[data-copy="opening"]'),
     s1: $('[data-copy="scene-1"]'),
     s2: $('[data-copy="scene-2"]'),
     s3: $('[data-copy="scene-3"]'),
@@ -46,6 +47,8 @@ export function createStory({ reducedMotion = false } = {}) {
   gsap.set(Object.values(copies), { autoAlpha: 0 });
   gsap.set(Object.values(finalParts), { autoAlpha: 0 });
   gsap.set(cta, { autoAlpha: 0 });
+  // The opening title is the first frame, visible before any scroll.
+  if (copies.s0) gsap.set(copies.s0, { autoAlpha: 1, y: 0 });
 
   const timeline = gsap.timeline({
     defaults: { ease: 'none' },
@@ -83,8 +86,13 @@ export function createStory({ reducedMotion = false } = {}) {
     }
   }
 
-  // Scene 1 — 0..20
-  addCopy(copies.s1, 2.2, 5.2, 15.6, 4.0);
+  // Opening — visible at progress 0, fades as the pomegranate assembles
+  if (copies.s0) {
+    timeline.to(copies.s0, { autoAlpha: 0, y: -26, duration: 4.2, ease: 'power1.in' }, 7.4);
+  }
+
+  // Scene 1 — 12..20 (begins as the opening fades into the pomegranate)
+  addCopy(copies.s1, 11.6, 4.6, 15.8, 3.8);
 
   // Scene 2 — 20..39
   addCopy(copies.s2, 22.2, 4.8, 34.2, 4.0);

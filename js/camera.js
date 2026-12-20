@@ -81,3 +81,50 @@ export function sampleKeys(keys, p) {
 export function wideShiftFraction(aspect) {
   return aspect < 1.55 ? 0.24 : 0.205;
 }
+
+/**
+ * Scroll-linked placement of the first pomegranate: [progress, x, y, z, scale].
+ * It enters further back and off-axis, settles as the centrepiece, then makes
+ * small lateral/depth moves that support the story before dissolving.
+ */
+export const POM_WIDE = [
+  [0.0, 0.5, -0.35, -1.8, 0.86],
+  [0.07, 0.28, -0.16, -0.8, 0.94],
+  [0.145, 0.0, 0.0, 0.0, 1.0],
+  [0.24, -0.2, 0.1, 0.18, 1.03],
+  [0.34, 0.13, -0.06, 0.02, 1.0],
+  [0.46, 0.0, 0.0, 0.0, 1.0],
+  [1.0, 0.0, 0.0, 0.0, 1.0],
+];
+
+export const POM_COMPACT = [
+  [0.0, 0.12, -0.22, -1.1, 0.9],
+  [0.07, 0.08, -0.1, -0.5, 0.95],
+  [0.145, 0.0, 0.0, 0.0, 1.0],
+  [0.24, -0.08, 0.06, 0.08, 1.02],
+  [0.34, 0.05, -0.04, 0.0, 1.0],
+  [0.46, 0.0, 0.0, 0.0, 1.0],
+  [1.0, 0.0, 0.0, 0.0, 1.0],
+];
+
+/** Smoothly interpolate the pomegranate transform keys [p, x, y, z, scale]. */
+export function sampleOffset(keys, p) {
+  const n = keys.length;
+  if (n === 0) return [0, 0, 0, 1];
+  if (p <= keys[0][0]) return keys[0].slice(1);
+  if (p >= keys[n - 1][0]) return keys[n - 1].slice(1);
+
+  let i = 0;
+  while (i < n - 2 && p > keys[i + 1][0]) i += 1;
+  const a = keys[i];
+  const b = keys[i + 1];
+  const span = b[0] - a[0] || 1;
+  const t = Math.min(1, Math.max(0, (p - a[0]) / span));
+  const s = t * t * (3 - 2 * t);
+  return [
+    a[1] + (b[1] - a[1]) * s,
+    a[2] + (b[2] - a[2]) * s,
+    a[3] + (b[3] - a[3]) * s,
+    a[4] + (b[4] - a[4]) * s,
+  ];
+}

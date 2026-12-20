@@ -5,7 +5,15 @@
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { isCompactLayout } from './config.js';
-import { Z_WIDE, Z_COMPACT, sampleKeys, wideShiftFraction } from './camera.js';
+import {
+  Z_WIDE,
+  Z_COMPACT,
+  sampleKeys,
+  wideShiftFraction,
+  POM_WIDE,
+  POM_COMPACT,
+  sampleOffset,
+} from './camera.js';
 import { PomegranateNetwork, Starfield, clamp01, smoothstep } from './particles.js';
 import { CosmicBook } from './book.js';
 
@@ -59,8 +67,25 @@ export class YaldaScene {
     this.scene.add(this.book.group);
 
     this.pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    this.reading = 0;
+    this.readingTarget = 0;
+    this.fortune = null;
+    this._lastTime = 0;
     this._bindPointer();
     this.setViewport(window.innerWidth, window.innerHeight);
+  }
+
+  /** Show a fortune directly on the book page and bring the book forward. */
+  setFortune(fortune) {
+    this.fortune = fortune || null;
+    this.readingTarget = fortune ? 1 : 0;
+    this.book.setFortune(fortune || null);
+  }
+
+  clearFortune() {
+    this.fortune = null;
+    this.readingTarget = 0;
+    this.book.setFortune(null);
   }
 
   _bindPointer() {
@@ -100,6 +125,7 @@ export class YaldaScene {
     this.stars.setPixelRatio(this.pixelRatio);
     this.network.setPixelRatio(this.pixelRatio);
     this.book.setPixelRatio(this.pixelRatio);
+    this.book.compact = this.compact;
 
     // The open book sits on the right-hand stage: give it a little more
     // presence on wide screens, and extra size on short landscape phones.
@@ -116,10 +142,23 @@ export class YaldaScene {
     const p = clamp01(progress);
     const slow = this.quality.reducedMotion ? 0.25 : 1;
 
+    // Smooth the book reading zoom regardless of frame rate.
+    const dt = Math.min(0.05, Math.max(0, time - this._lastTime));
+    this._lastTime = time;
+    const readFollow = 1 - Math.exp(-dt * 5.5);
+    this.reading += (this.readingTarget - this.reading) * readFollow;
+    const reading = this.reading;
+
     // --- World systems
     this.stars.update(time, p);
+
+    // Scroll-linked placement for the first pomegranate (appearance preserved).
+    const offset = sampleOffset(this.compact ? POM_COMPACT : POM_WIDE, p);
+    this.network.group.position.set(offset[0], offset[1], offset[2]);
+    this.network.group.scale.setScalar(offset[3]);
     this.network.update(p, time, { compact: this.compact });
-    this.book.update(p, time);
+
+    this.book.update(p, time, { reading, compact: this.compact });
 
     // --- Pointer smoothing (frame-rate independent enough for gentle parallax)
     const follow = 1 - Math.pow(0.0015, 1 / 60);
@@ -127,7 +166,9 @@ export class YaldaScene {
     this.pointer.y += (this.pointer.ty - this.pointer.y) * follow;
 
     // --- Camera choreography
-    const z = sampleKeys(this.compact ? Z_COMPACT : Z_WIDE, p);
+    const zBase = sampleKeys(this.compact ? Z_COMPACT : Z_WIDE, p);
+    // Bring the camera a little closer while the book is in reading view.
+    const z = zBase * (1 - (this.compact ? 0.1 : 0.24) * reading);
     const aspect = Math.max(this.camera.aspect, 0.3);
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
 
@@ -135,19 +176,24 @@ export class YaldaScene {
     // where the camera looks: to place the object right/up on screen, the
     // camera looks to the left/below it. Camera translation (orbit + pointer)
     // then adds gentle parallax without changing that framing.
-    const orbitX = Math.sin(p * TAU * 1.25 + 0.4) * (this.compact ? 0.12 : 0.36) * slow + this.pointer.x * 0.42;
-    const orbitY = Math.sin(p * TAU * 1.05 + 1.1) * (this.compact ? 0.05 : 0.2) * slow + this.pointer.y * 0.24;
+    const calm = 1 - 0.8 * reading;
+    const orbitX =
+      (Math.sin(p * TAU * 1.25 + 0.4) * (this.compact ? 0.12 : 0.36) * slow + this.pointer.x * 0.42) * calm;
+    const orbitY =
+      (Math.sin(p * TAU * 1.05 + 1.1) * (this.compact ? 0.05 : 0.2) * slow + this.pointer.y * 0.24) * calm;
 
     let lookX;
     let lookY;
 
     if (this.compact) {
       // Keep the action in the upper-middle of the screen; copy lives below it.
+      // While reading, centre the book on screen instead.
       lookX = 0;
-      lookY = -z * tanHalfFov * 0.33;
+      lookY = -zBase * tanHalfFov * 0.33 * (1 - 0.9 * reading);
     } else {
       // Keep the action in the right-hand stage; copy sits in the left column.
-      lookX = -z * tanHalfFov * aspect * wideShiftFraction(aspect);
+      // While reading, move the look target to centre the book.
+      lookX = -zBase * tanHalfFov * aspect * wideShiftFraction(aspect) * (1 - 0.94 * reading);
       lookY = 0;
     }
 

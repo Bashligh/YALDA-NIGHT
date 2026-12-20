@@ -4,7 +4,7 @@
  * - picks the best renderer (WebGL first, Canvas 2D fallback)
  * - builds the GSAP ScrollTrigger story and the UI
  * - owns the single requestAnimationFrame loop
- * - wires intro, sound, replay and resize
+ * - wires fortune, sound, replay and resize
  */
 import { CONFIG, resolveQuality } from './config.js';
 import { YaldaScene } from './scene.js';
@@ -38,13 +38,6 @@ function showBootError(error) {
   note.textContent =
     'اجرای تجربه ممکن نشد. لطفاً صفحه را روی یک سرور محلی یا GitHub Pages باز کنید و جاوااسکریپت مرورگر را فعال نگه دارید.';
 
-  const label = document.getElementById('start-label');
-  if (label) label.textContent = 'اجرای تجربه ممکن نشد';
-  const hint = document.querySelector('.intro__hint');
-  if (hint) {
-    hint.style.opacity = '1';
-    hint.textContent = 'برای اجرا، صفحه را از طریق یک سرور محلی (مثلاً python3 -m http.server) یا GitHub Pages باز کنید.';
-  }
 }
 
 async function boot() {
@@ -96,23 +89,18 @@ async function boot() {
   let ui;
 
   const callbacks = {
-    async onStart() {
-      // Must begin inside the click gesture so audio is allowed to start.
-      await audio.start();
-      ui.syncSound();
-
-      root.classList.remove('is-locked');
-      story.refresh();
-      await ui.dismissIntro();
-      audio.chime('open');
+    onFortuneSelect(fortune) {
+      if (typeof stage.setFortune === 'function') stage.setFortune(fortune);
+    },
+    onFortuneClear() {
+      if (typeof stage.clearFortune === 'function') stage.clearFortune();
     },
     onReplay() {
       // Restart the film without reloading the page.
       story.scrollToTop();
-      root.classList.add('is-locked');
+      if (typeof stage.clearFortune === 'function') stage.clearFortune();
       ui.resetForReplay();
       story.refresh();
-      ui.showIntroForReplay();
     },
   };
 
@@ -173,8 +161,8 @@ async function boot() {
     { once: true }
   );
 
-  // Ready: reveal the intro timeline and focus the start button.
-  ui.onReady('آغاز شب');
+  // Ready: unlock scrolling and show the minimal interface.
+  ui.onReady();
 }
 
 boot().catch(showBootError);
