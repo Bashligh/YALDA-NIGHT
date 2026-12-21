@@ -41,6 +41,7 @@ export class YaldaUI {
     this.progress = 0;
     this.cornerVisible = false;
     this.cueState = { pomegranate: false, transition: false, cosmic: false, sunrise: false };
+    this.fortuneCount = 0;
     this._pageSoundTimer = 0;
     this._touch = null;
     this._momentum = null;
@@ -202,7 +203,14 @@ export class YaldaUI {
     if (!this.audio || !this.audio.supported) return;
     // Do not burst past sound cues when audio unlocks mid-story.
     this._syncCueStateForProgress();
-    this.audio.start().then(() => this.syncSound()).catch(() => {});
+    this.audio
+      .start()
+      .then(() => {
+        this.syncSound();
+        // A single soft opening accent for visitors who unlock at the start.
+        if ((this.progress || 0) < 0.06 && this.audio) this.audio.chime('open');
+      })
+      .catch(() => {});
   }
 
   /** Mark already-passed scene cues as fired so they do not replay on unlock. */
@@ -416,6 +424,7 @@ export class YaldaUI {
     this.cornerVisible = false;
     if (this.dom.scrollNext) this.dom.scrollNext.classList.remove('is-visible');
     this.cueState = { pomegranate: false, transition: false, cosmic: false, sunrise: false };
+    this.fortuneCount = 0;
     if (this.audio) this.audio.resetEvents();
   }
 
@@ -473,14 +482,18 @@ export class YaldaUI {
       this._focusControl(this.dom.anotherFortune);
     }
     if (this.audio) {
+      this.fortuneCount += 1;
       if (!wasOpen) this.audio.chime('book');
-      this.audio.chime('fortune');
-      // Paper page-turn sound synced with the leaf animation in the book.
+      // The first reveal and later draws use related but distinct cues.
+      this.audio.chime(this.fortuneCount > 1 ? 'fortune2' : 'fortune');
+      // Paper page-turn sound synced with the leaf animation in the book:
+      // the cover takes ~0.28s to swing open, then the leaf starts turning;
+      // on later draws the leaf starts almost at once.
       window.clearTimeout(this._pageSoundTimer);
       this._pageSoundTimer = window.setTimeout(() => {
         this._pageSoundTimer = 0;
         if (this.isOpen && this.audio) this.audio.chime('page');
-      }, this.reduced ? 60 : wasOpen ? 60 : 340);
+      }, this.reduced ? 40 : wasOpen ? 90 : 290);
     }
   }
 
@@ -496,7 +509,7 @@ export class YaldaUI {
     this._setControlsVisible(false);
     this._notifyFortuneClear();
 
-    if (this.audio) this.audio.chime('ui');
+    if (this.audio) this.audio.chime('close');
 
     if (this.inScene4 && this.ctaReady && !this.dom.cta.disabled) {
       this._focusControl(this.dom.cta);
@@ -554,6 +567,9 @@ export class YaldaUI {
       this.cornerVisible = cornerShouldShow;
       if (this.dom.scrollNext) this.dom.scrollNext.classList.toggle('is-visible', cornerShouldShow);
     }
+
+    // Smooth musical arrangement follows the story without moving playback.
+    if (this.audio && this.audio.setMood) this.audio.setMood(p);
 
     // Event-driven scene sound cues with hysteresis (no retrigger on small scrolls)
     this._updateSceneCues(p);
