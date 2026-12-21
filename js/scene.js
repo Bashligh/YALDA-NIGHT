@@ -125,6 +125,8 @@ export class YaldaScene {
 
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(this.width, this.height, false);
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
 
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();

@@ -5,17 +5,17 @@
  *   right page → the poem (unchanged verse text, RTL, centred)
  *   left page  → its interpretation (RTL, right-aligned prose)
  *
- * Every page auto-fits its typography (font size + line height) to the page
- * content area. If the content still cannot fit at a readable minimum size,
- * that page becomes independently scrollable inside its own paper bounds.
- * The book itself never changes size.
+ * Desktop auto-fits its typography to the page content area. Compact (portrait)
+ * pages keep a fixed, readable type scale and become independently scrollable
+ * inside their own paper bounds when a poem or interpretation is longer than
+ * the page. The book itself never changes size.
  */
 
 const PAGE_W = 800;
 const PAGE_H = 1024;
 const TAU = Math.PI * 2;
 
-const CONTENT = { left: 88, right: 712, top: 196, bottom: 932 };
+const CONTENT = { left: 80, right: 720, top: 196, bottom: 932 };
 const CONTENT_W = CONTENT.right - CONTENT.left;
 const CONTENT_H = CONTENT.bottom - CONTENT.top;
 
@@ -23,7 +23,6 @@ const FONT_FAMILY = '"Vazirmatn", "Tahoma", "Segoe UI", sans-serif';
 const INK_POEM = '#3a1c1c';
 const INK_MEANING = '#4d2a24';
 const INK_GOLD = 'rgba(148,100,52,0.86)';
-const PAPER_FADE = '244,231,207';
 
 function mulberry32(seed) {
   let state = seed >>> 0;
@@ -143,15 +142,6 @@ function createBase(side) {
   paperBase(ctx, PAGE_W, PAGE_H, side === 'right' ? 0x51de1 : 0x51de2, side);
   drawPageFrame(ctx, 'rgba(144,96,50,0.34)');
 
-  // Subtle page label: «فال حافظ» on the poem page, «تعبیر فال» on the interpretation page.
-  ctx.save();
-  ctx.font = `600 30px ${FONT_FAMILY}`;
-  ctx.fillStyle = 'rgba(109,47,37,0.92)';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.direction = 'rtl';
-  ctx.fillText(side === 'right' ? 'فال حافظ' : 'تعبیر فال', cx, 112);
-  ctx.restore();
   divider(ctx, cx, 152, 136, 'rgba(148,100,52,0.62)');
 
   // Small closing ornament at the foot of the page (kept clear of the text area).
@@ -160,6 +150,18 @@ function createBase(side) {
   sparkle(ctx, cx + 24, 962, 3.5, INK_GOLD, 0.45);
 
   return canvas;
+}
+
+/** Page label, drawn at a readable size for the active layout. */
+function drawPageLabel(ctx, side, compact) {
+  ctx.save();
+  ctx.font = `600 ${compact ? 58 : 36}px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#6d2f25';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.direction = 'rtl';
+  ctx.fillText(side === 'right' ? 'فال حافظ' : 'تعبیر فال', PAGE_W / 2, 108);
+  ctx.restore();
 }
 
 /** Break one source line into wrapped lines without changing its words. */
@@ -188,6 +190,9 @@ export class FortunePagePainter {
     this.leftCtx = this.leftCanvas.getContext('2d');
     this.rightCtx = this.rightCanvas.getContext('2d');
     this.measureCtx = makeCanvas(8, 8).getContext('2d');
+    // Small reusable buffer for paper-textured edge fades while scrolling.
+    this.fadeCanvas = makeCanvas(CONTENT_W, 64);
+    this.fadeCtx = this.fadeCanvas.getContext('2d');
     this.leftBase = createBase('left');
     this.rightBase = createBase('right');
     this.fortune = null;
@@ -241,16 +246,16 @@ export class FortunePagePainter {
     if (!fortune) return null;
     const raw = isPoem ? fortune.text || '' : fortune.interpretation || '';
     const compact = this.compact;
-    const range = isPoem
-      ? compact
-        ? { max: 60, min: 48 }
-        : { max: 38, min: 23 }
-      : compact
-        ? { max: 50, min: 40 }
-        : { max: 30, min: 21 };
     const leading = isPoem ? 1.6 : 1.85;
     const gapFactor = isPoem ? 0.45 : 0.7;
 
+    // Compact pages use a fixed, comfortable type scale. Long content scrolls
+    // instead of shrinking the type below a readable size.
+    if (compact) {
+      return this._measure(this.measureCtx, raw, isPoem ? 66 : 56, leading, gapFactor, isPoem);
+    }
+
+    const range = isPoem ? { max: 38, min: 23 } : { max: 30, min: 21 };
     let chosen = null;
     for (let size = range.max; size >= range.min; size -= 1) {
       chosen = this._measure(this.measureCtx, raw, size, leading, gapFactor, isPoem);
@@ -268,6 +273,7 @@ export class FortunePagePainter {
     ctx.clearRect(0, 0, PAGE_W, PAGE_H);
     ctx.drawImage(base, 0, 0);
     if (!layout) return;
+    drawPageLabel(ctx, side, this.compact);
 
     const scrollY = this.scrolls[side];
 
@@ -295,27 +301,39 @@ export class FortunePagePainter {
     ctx.restore();
 
     if (layout.maxScroll > 0) {
-      this._drawScrollHints(ctx, scrollY, layout.maxScroll);
+      this._drawScrollHints(ctx, base, scrollY, layout.maxScroll);
     }
   }
 
-  _drawScrollHints(ctx, scrollY, maxScroll) {
-    const fadeHeight = 34;
-    ctx.save();
+  /** Re-apply the paper texture over one content edge so text fades into paper itself. */
+  _fadeEdge(ctx, base, y, height, fromAlpha, toAlpha) {
+    const temp = this.fadeCtx;
+    temp.clearRect(0, 0, CONTENT_W, 64);
+    temp.globalCompositeOperation = 'source-over';
+    temp.drawImage(base, CONTENT.left, y, CONTENT_W, height, 0, 0, CONTENT_W, height);
+    temp.globalCompositeOperation = 'destination-in';
+    const g = temp.createLinearGradient(0, 0, 0, height);
+    g.addColorStop(0, `rgba(0,0,0,${fromAlpha})`);
+    g.addColorStop(1, `rgba(0,0,0,${toAlpha})`);
+    temp.fillStyle = g;
+    temp.fillRect(0, 0, CONTENT_W, height);
+    temp.globalCompositeOperation = 'source-over';
+    ctx.drawImage(this.fadeCanvas, 0, 0, CONTENT_W, height, CONTENT.left, y, CONTENT_W, height);
+  }
+
+  _drawScrollHints(ctx, base, scrollY, maxScroll) {
+    const fadeHeight = this.compact ? 50 : 34;
+    const chevronScale = this.compact ? 2.2 : 1;
+    const indicatorX = PAGE_W - 59;
 
     if (scrollY > 0.5) {
+      ctx.save();
       ctx.beginPath();
       ctx.rect(CONTENT.left, CONTENT.top, CONTENT_W, fadeHeight);
       ctx.clip();
-      const g = ctx.createLinearGradient(0, CONTENT.top, 0, CONTENT.top + fadeHeight);
-      g.addColorStop(0, `rgba(${PAPER_FADE},0.97)`);
-      g.addColorStop(1, `rgba(${PAPER_FADE},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(CONTENT.left, CONTENT.top, CONTENT_W, fadeHeight);
+      this._fadeEdge(ctx, base, CONTENT.top, fadeHeight, 0.98, 0);
       ctx.restore();
-      ctx.save();
-      this._chevron(ctx, PAGE_W / 2, CONTENT.top + 12, -1);
-      ctx.restore();
+      this._chevron(ctx, indicatorX, CONTENT.top + 18 * chevronScale, -1, chevronScale);
     }
 
     if (scrollY < maxScroll - 0.5) {
@@ -323,28 +341,22 @@ export class FortunePagePainter {
       ctx.beginPath();
       ctx.rect(CONTENT.left, CONTENT.bottom - fadeHeight, CONTENT_W, fadeHeight);
       ctx.clip();
-      const g = ctx.createLinearGradient(0, CONTENT.bottom - fadeHeight, 0, CONTENT.bottom);
-      g.addColorStop(0, `rgba(${PAPER_FADE},0)`);
-      g.addColorStop(1, `rgba(${PAPER_FADE},0.97)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(CONTENT.left, CONTENT.bottom - fadeHeight, CONTENT_W, fadeHeight);
+      this._fadeEdge(ctx, base, CONTENT.bottom - fadeHeight, fadeHeight, 0, 0.98);
       ctx.restore();
-      ctx.save();
-      this._chevron(ctx, PAGE_W / 2, CONTENT.bottom - 13, 1);
-      ctx.restore();
+      this._chevron(ctx, indicatorX, CONTENT.bottom - 18 * chevronScale, 1, chevronScale);
     }
   }
 
-  _chevron(ctx, x, y, direction) {
+  _chevron(ctx, x, y, direction, scale = 1) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(120,76,40,0.72)';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgba(112,68,36,0.88)';
+    ctx.lineWidth = 2.6 * scale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(x - 8, y - direction * 4);
-    ctx.lineTo(x, y + direction * 4);
-    ctx.lineTo(x + 8, y - direction * 4);
+    ctx.moveTo(x - 8 * scale, y - direction * 4 * scale);
+    ctx.lineTo(x, y + direction * 4 * scale);
+    ctx.lineTo(x + 8 * scale, y - direction * 4 * scale);
     ctx.stroke();
     ctx.restore();
   }

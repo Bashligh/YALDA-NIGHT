@@ -32,6 +32,8 @@ export class AmbientAudio {
     this.sources = [];
     this.layers = {};
     this.started = false;
+    this.starting = false;
+    this.pendingChimes = [];
     this._muteTimer = 0;
   }
 
@@ -51,6 +53,7 @@ export class AmbientAudio {
       return true;
     }
 
+    this.starting = true;
     try {
       const ctx = new this.AudioCtx();
       this.ctx = ctx;
@@ -140,11 +143,22 @@ export class AmbientAudio {
       }
 
       this.started = true;
-      this._applyGain(1.4);
+      this.starting = false;
+      // Quick, click-free fade-in so an opening cue is audible.
+      this._applyGain(0.45);
+      const pending = this.pendingChimes.splice(0);
+      if (pending.length) {
+        window.setTimeout(() => {
+          if (!this.enabled) return;
+          pending.forEach((kind) => this._playChime(kind));
+        }, 60);
+      }
       return true;
     } catch (error) {
       this.supported = false;
       this.ctx = null;
+      this.starting = false;
+      this.pendingChimes.length = 0;
       return false;
     }
   }
@@ -339,39 +353,43 @@ export class AmbientAudio {
     this.layers[name] = { gain: bus, sources: layerSources, target };
   }
 
-  _stopLayers(fade = 1.2) {
+  /** Fade and remove one ambient layer without affecting the others. */
+  fadeLayer(name, fade = 1.2) {
     if (!this.ctx) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    Object.keys(this.layers).forEach((name) => {
-      const layer = this.layers[name];
-      delete this.layers[name];
-      try {
-        layer.gain.gain.cancelScheduledValues(now);
-        layer.gain.gain.setTargetAtTime(0.0001, now, Math.max(0.1, fade / 4));
-      } catch (_) {
-        /* ignore */
-      }
-      window.setTimeout(() => {
-        layer.sources.forEach((source) => {
-          try {
-            source.stop();
-            source.disconnect();
-          } catch (_) {
-            /* already stopped */
-          }
-        });
+    const layer = this.layers[name];
+    if (!layer) return;
+    delete this.layers[name];
+    const now = this.ctx.currentTime;
+    try {
+      layer.gain.gain.cancelScheduledValues(now);
+      layer.gain.gain.setTargetAtTime(0.0001, now, Math.max(0.1, fade / 4));
+    } catch (_) {
+      /* ignore */
+    }
+    window.setTimeout(() => {
+      layer.sources.forEach((source) => {
         try {
-          layer.gain.disconnect();
+          source.stop();
+          source.disconnect();
         } catch (_) {
-          /* already disconnected */
+          /* already stopped */
         }
-      }, fade * 1000 + 120);
-    });
+      });
+      try {
+        layer.gain.disconnect();
+      } catch (_) {
+        /* already disconnected */
+      }
+    }, fade * 1000 + 120);
+  }
+
+  _stopLayers(fade = 1.2) {
+    Object.keys(this.layers).forEach((name) => this.fadeLayer(name, fade));
   }
 
   /** Fade out event layers when the story restarts. */
   resetEvents() {
+    this.pendingChimes.length = 0;
     this._stopLayers(1.0);
   }
 
@@ -382,10 +400,18 @@ export class AmbientAudio {
    */
   chime(kind = 'ui') {
     if (!this._live()) {
-      // Layers only exist when audio is live.
+      // A cue fired during the first gesture's unlock is queued briefly so it
+      // is not lost (for example, the first «گرفتن فال» press).
+      if (this.starting && this.enabled && this.pendingChimes.length < 6) {
+        this.pendingChimes.push(kind);
+      }
       return;
     }
+    this._playChime(kind);
+  }
 
+  _playChime(kind = 'ui') {
+    if (!this._live()) return;
     switch (kind) {
       case 'fortune':
         // Elegant, satisfying completion: three soft rising partials.
@@ -448,6 +474,8 @@ export class AmbientAudio {
   dispose() {
     window.clearTimeout(this._muteTimer);
     this._muteTimer = 0;
+    this.starting = false;
+    this.pendingChimes.length = 0;
     this._stopLayers(0.25);
     this.sources.forEach((source) => {
       try {

@@ -761,6 +761,17 @@ export class CosmicBook {
     backCover.position.set(W / 2, 0, -T * 0.62);
     this.group.add(backCover);
 
+    // Shared page surface height: both open pages rest flush on their stacks.
+    const pageZ = T * 0.45 + 0.004;
+    this.pageZ = pageZ;
+
+    // Support stack under the open left page, matching the right page block.
+    const leftSupport = new THREE.Mesh(new THREE.BoxGeometry(W, H, T * 0.5), pageMaterials);
+    leftSupport.position.set(-W / 2, 0, T * 0.225);
+    leftSupport.visible = false;
+    this.leftSupport = leftSupport;
+    this.group.add(leftSupport);
+
     // Rounded spine along the hinge
     const spine = new THREE.Mesh(new THREE.CylinderGeometry(T * 0.66, T * 0.66, H + 0.09, 20, 1, false), cover);
     spine.position.set(0, 0, -T * 0.1);
@@ -816,16 +827,16 @@ export class CosmicBook {
       toneMapped: false,
     });
 
+    // Both page planes share the book body's plane: no independent tilt and
+    // no floating gap above the page blocks.
     this.leftPage = new THREE.Mesh(pageGeo, this.leftPageMat);
-    this.leftPage.position.set(-W * 0.49, 0, 0.092);
-    this.leftPage.rotation.y = -0.06;
+    this.leftPage.position.set(-W * 0.49, 0, pageZ);
     this.leftPage.renderOrder = 5;
     this.leftPage.visible = false;
     this.group.add(this.leftPage);
 
     this.rightPage = new THREE.Mesh(pageGeo, this.rightPageMat);
-    this.rightPage.position.set(W * 0.49, 0, 0.092);
-    this.rightPage.rotation.y = 0.06;
+    this.rightPage.position.set(W * 0.49, 0, pageZ);
     this.rightPage.renderOrder = 5;
     this.rightPage.visible = false;
     this.group.add(this.rightPage);
@@ -840,7 +851,8 @@ export class CosmicBook {
       toneMapped: false,
     });
     this.turnPage = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.94, H * 0.93), this.turnPageMat);
-    this.turnPage.position.set(W * 0.49, 0, 0.108);
+    this.turnBaseZ = pageZ + 0.006;
+    this.turnPage.position.set(W * 0.49, 0, this.turnBaseZ);
     this.turnPage.renderOrder = 8;
     this.turnPivot = new THREE.Group();
     this.turnPivot.visible = false;
@@ -856,7 +868,7 @@ export class CosmicBook {
       toneMapped: false,
     });
     const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.56), this.ribbonMat);
-    ribbon.position.set(0.11, -H / 2 - 0.21, 0.105);
+    ribbon.position.set(0.11, -H / 2 - 0.21, pageZ + 0.004);
     ribbon.rotation.z = 0.075;
     ribbon.renderOrder = 6;
     this.ribbon = ribbon;
@@ -1035,20 +1047,21 @@ export class CosmicBook {
     this.rightPageMat.opacity = rightPageFade;
     this.leftPage.visible = leftPageFade > 0.002;
     this.rightPage.visible = rightPageFade > 0.002;
+    this.leftSupport.visible = leftPageFade > 0.02;
 
     // Page-turn animation: a paper leaf swings around the spine.
     this.turnPivot.visible = this.turning;
     if (this.turning) {
       const te = smootherstep(0, 1, clamp01(this.turnT));
       this.turnPivot.rotation.y = -Math.PI * te;
-      this.turnPage.position.z = 0.108 + Math.sin(te * Math.PI) * 0.055;
+      this.turnPage.position.z = this.turnBaseZ + Math.sin(te * Math.PI) * 0.035;
       this.turnPageMat.opacity = Math.min(1, openEase * 1.4);
     } else {
       this.turnPageMat.opacity = 0;
     }
 
     this.ribbonMat.opacity = rightPageFade * (1 - disappear);
-    this.ribbon.position.z = 0.105;
+    this.ribbon.position.z = this.pageZ + 0.004;
 
     // Glow and warm light
     const glowPulse = 0.88 + 0.12 * Math.sin(t * 1.15);

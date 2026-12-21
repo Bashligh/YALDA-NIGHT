@@ -329,6 +329,8 @@ export class FallbackScene {
     this.dpr = Math.min(window.devicePixelRatio || 1, this.quality.dprMax || 1.5, 1.5);
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
+    this.canvas.style.width = `${this.w}px`;
+    this.canvas.style.height = `${this.h}px`;
   }
 
   _view(z) {

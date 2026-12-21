@@ -42,6 +42,9 @@ export class YaldaUI {
     this.cornerVisible = false;
     this.cueState = { pomegranate: false, transition: false, cosmic: false, sunrise: false };
     this._pageSoundTimer = 0;
+    this._touch = null;
+    this._momentum = null;
+    this._lastTick = 0;
 
     this._cacheDom();
     this._renderBrands();
@@ -159,9 +162,7 @@ export class YaldaUI {
     this._onWheel = (event) => this._handlePageWheel(event);
     this._onTouchStart = (event) => this._handlePageTouchStart(event);
     this._onTouchMove = (event) => this._handlePageTouchMove(event);
-    this._onTouchEnd = () => {
-      this._touch = null;
-    };
+    this._onTouchEnd = () => this._handlePageTouchEnd();
     this._onKeyDown = (event) => {
       if (event.key === 'Escape' && this.isOpen) {
         event.preventDefault();
@@ -222,9 +223,9 @@ export class YaldaUI {
     const p = clamp01(this.progress || 0);
     const waypoints = [0.14, 0.28, 0.48, 0.69, 0.94];
     let target = waypoints.find((point) => point > p + 0.015);
-    if (target === undefined) target = 0.995;
+    if (target === undefined) target = 1;
     const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const top = Math.round(maxScroll * target);
+    const top = target >= 1 ? maxScroll : Math.round(maxScroll * target);
     if (Math.abs(window.scrollY - top) < 2) return;
     window.scrollTo({ top, behavior: this.reduced ? 'auto' : 'smooth' });
   }
@@ -245,8 +246,11 @@ export class YaldaUI {
   _handlePageWheel(event) {
     if (!this.isOpen || event.ctrlKey) return;
     if (event.target && event.target.closest && event.target.closest('.fortune-controls, .topbar, a, button')) return;
-    const delta = event.deltaY;
+    let delta = event.deltaY;
+    if (event.deltaMode === 1) delta *= 16;
+    else if (event.deltaMode === 2) delta *= window.innerHeight;
     if (!delta) return;
+    this._momentum = null;
     const side = this._pageSideAt(event.clientX);
     if (this._scrollFortunePage(delta, side)) event.preventDefault();
   }
@@ -256,7 +260,16 @@ export class YaldaUI {
     const target = event.target;
     if (target && target.closest && target.closest('.fortune-controls, .topbar, a, button')) return;
     const touch = event.touches[0];
-    this._touch = { x: touch.clientX, y: touch.clientY, lastY: touch.clientY, side: this._pageSideAt(touch.clientX), axis: null };
+    this._momentum = null;
+    this._touch = {
+      x: touch.clientX,
+      y: touch.clientY,
+      lastY: touch.clientY,
+      lastTime: performance.now(),
+      vy: 0,
+      side: this._pageSideAt(touch.clientX),
+      axis: null,
+    };
   }
 
   _handlePageTouchMove(event) {
@@ -271,13 +284,46 @@ export class YaldaUI {
     if (this._touch.axis !== 'y') return;
     const step = this._touch.lastY - touch.clientY;
     if (!step) return;
-    if (this._scrollFortunePage(step * 2.4, this._touch.side)) {
-      this._touch.lastY = touch.clientY;
+
+    const now = performance.now();
+    const dt = Math.max(1, now - this._touch.lastTime);
+    const instantVelocity = (step / dt) * 1000;
+    this._touch.vy = this._touch.vy * 0.65 + instantVelocity * 0.35;
+    this._touch.lastY = touch.clientY;
+    this._touch.lastTime = now;
+
+    // Exact 1:1 finger-to-text movement. No distance multiplier.
+    if (this._scrollFortunePage(step, this._touch.side)) {
       event.preventDefault();
     } else {
       // At the page edge: let the normal story scroll continue.
       this._touch = null;
+      this._momentum = null;
     }
+  }
+
+  _handlePageTouchEnd() {
+    if (this.isOpen && this._touch && this._touch.axis === 'y' && !this.reduced) {
+      const idle = performance.now() - this._touch.lastTime;
+      const velocity = Math.max(-2800, Math.min(2800, this._touch.vy));
+      if (idle < 90 && Math.abs(velocity) > 110) {
+        this._momentum = { side: this._touch.side, vy: velocity };
+      }
+    }
+    this._touch = null;
+  }
+
+  /** Lightweight inertia after a finger lift, flushed by the shared rAF tick. */
+  _updateMomentum(dt) {
+    if (!this._momentum || !this.isOpen || this.reduced || dt <= 0) return;
+    const momentum = this._momentum;
+    const step = momentum.vy * dt;
+    if (Math.abs(step) > 0.05 && !this._scrollFortunePage(step, momentum.side)) {
+      this._momentum = null;
+      return;
+    }
+    momentum.vy *= Math.exp(-dt / 0.32);
+    if (Math.abs(momentum.vy) < 24) this._momentum = null;
   }
 
   _setControlsVisible(visible) {
@@ -365,6 +411,7 @@ export class YaldaUI {
     this._pageSoundTimer = 0;
     this.drawLocked = false;
     this._touch = null;
+    this._momentum = null;
     this.dom.scrollCue.classList.remove('is-visible');
     this.cornerVisible = false;
     if (this.dom.scrollNext) this.dom.scrollNext.classList.remove('is-visible');
@@ -404,6 +451,8 @@ export class YaldaUI {
     const wasOpen = this.isOpen;
     this.selectedId = next.id;
     this.fortune = next;
+    this._touch = null;
+    this._momentum = null;
 
     this.drawLocked = true;
     window.clearTimeout(this._drawLockTimer);
@@ -439,6 +488,8 @@ export class YaldaUI {
   closeFortune() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this._touch = null;
+    this._momentum = null;
 
     document.body.classList.remove('fortune-open');
     this.dom.copy4.classList.remove('is-covered');
@@ -466,10 +517,15 @@ export class YaldaUI {
   /* Per-frame (single rAF from main)                                       */
   /* ---------------------------------------------------------------------- */
 
-  tick(progress) {
+  tick(progress, time) {
     const p = clamp01(progress);
     this.progress = p;
     const { bookReady, scene4End } = this.config.story;
+
+    const now = Number.isFinite(time) ? time : performance.now() / 1000;
+    const dt = this._lastTick ? Math.min(0.05, Math.max(0, now - this._lastTick)) : 0;
+    this._lastTick = now;
+    this._updateMomentum(dt);
 
     // Dawn layer fades in through Scene 5; the sun lifts from behind the
     // horizon as --rise. Both settle slightly before the very end so the
@@ -526,6 +582,9 @@ export class YaldaUI {
     ];
     for (const cue of cues) {
       if (p < cue.back) {
+        if (this.cueState[cue.key] && this.audio && (cue.kind === 'cosmic' || cue.kind === 'sunrise')) {
+          this.audio.fadeLayer(cue.kind, 1.4);
+        }
         this.cueState[cue.key] = false;
       } else if (p >= cue.at && !this.cueState[cue.key]) {
         this.cueState[cue.key] = true;

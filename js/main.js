@@ -120,20 +120,32 @@ async function boot() {
     const time = Math.max(0, (now - startTime) / 1000);
     const progress = story.getProgress();
     stage.render(time, progress);
-    ui.tick(progress);
+    ui.tick(progress, time);
     rafId = window.requestAnimationFrame(frame);
   };
   rafId = window.requestAnimationFrame(frame);
 
   /* ---------- Resize / orientation ---------- */
   let lastWidth = window.innerWidth;
+  let lastHeight = window.innerHeight;
   let resizeRaf = 0;
 
   const applyResize = () => {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    stage.setViewport(width, height);
-    if (width !== lastWidth) {
+    const widthChanged = width !== lastWidth;
+    const heightDelta = Math.abs(height - lastHeight);
+    // Mobile browser toolbars change only the height while scrolling. Keep the
+    // stage viewport stable for those small height-only resizes so the whole
+    // scene does not jump or rescale; apply real resizes and rotations.
+    const touchDevice = quality.coarse || navigator.maxTouchPoints > 0;
+    const toolbarShift =
+      !widthChanged && heightDelta > 0 && heightDelta <= 180 && quality.isMobile && touchDevice;
+    if (!toolbarShift) {
+      stage.setViewport(width, height);
+      lastHeight = height;
+    }
+    if (widthChanged) {
       lastWidth = width;
       applyStoryHeight();
       story.refresh();
