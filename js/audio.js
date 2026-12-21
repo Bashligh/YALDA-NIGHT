@@ -2,8 +2,9 @@
  * Yalda Night sound design — one authoritative Web Audio graph.
  *
  * Everything audible goes through one master gain and a gentle limiter so the
- * existing sound toggle mutes the whole experience. Nothing is created before
- * the visitor makes a gesture, so autoplay policies are respected.
+ * sound toggle mutes the whole experience. Sound is on by default: start() is
+ * attempted at load, and if the browser's autoplay policy keeps the context
+ * suspended it is resumed on the first click, tap or key press.
  *
  * Music: an original 32-bar score rendered as three synchronized, seamlessly
  * looping stems (bed / pluck / lift). Playback runs on the audio clock and is
@@ -17,6 +18,7 @@
  * fadeLayer(name, fade), resetEvents(), dispose(). New: setMood(progress).
  */
 const AUDIO_BASE = new URL('../assets/audio/', import.meta.url);
+const AUDIO_VERSION = '2';
 
 const STEMS = ['bed', 'pluck', 'lift'];
 const STEM_GAINS = { bed: 1.0, pluck: 0.95, lift: 1.0 };
@@ -35,6 +37,7 @@ const SFX_MIX = {
   sunrise: [0.55, 0.36, 600],
   cosmos: [0.38, 0.4, 500],
   close: [0.4, 0.16, 300],
+  ui: [0.28, 0.08, 120],
 };
 
 const SFX_KINDS = Object.keys(SFX_MIX);
@@ -51,6 +54,7 @@ const SFX_FILE = {
   sunrise: 'sunrise',
   cosmos: 'cosmos',
   close: 'close',
+  ui: 'ui',
 };
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -152,12 +156,10 @@ export class AmbientAudio {
       this._buildGraph(ctx);
       this._bindVisibility();
 
-      await resume;
-      if (this.disposed) return false;
-
       this.started = true;
       this.starting = false;
-      // Click-free fade-in.
+      // Click-free fade-in. If the browser keeps the context suspended (for
+      // example after a wheel gesture), sound starts once resume() succeeds.
       this._applyGain(0.55);
       this.setMood(this.mood);
 
@@ -171,6 +173,10 @@ export class AmbientAudio {
           pending.forEach((kind) => this._playChime(kind));
         }, 80);
       }
+
+      await resume;
+      if (this.disposed) return false;
+      this._applyGain(0.55);
       return true;
     } catch (_) {
       this.supported = false;
@@ -336,6 +342,8 @@ export class AmbientAudio {
     if (!this.ctx) return Promise.reject(new Error('no audio context'));
     const ext = this._format || (this._format = this._pickFormat());
     const url = new URL(`${name}.${ext}`, AUDIO_BASE);
+    // Bust stale caches when the sound assets change.
+    url.searchParams.set('v', AUDIO_VERSION);
     return fetch(url)
       .then((res) => {
         if (!res.ok) throw new Error(`audio fetch failed: ${name}`);

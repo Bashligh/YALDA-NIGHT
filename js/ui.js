@@ -33,6 +33,9 @@ export class YaldaUI {
     this.lastDawn = -1;
     this.lastRise = -1;
     this.cueVisible = false;
+    this.soundHintVisible = false;
+    this._openChimed = false;
+    this._audioRetryAt = 0;
     this.drawLocked = false;
     this._drawLockTimer = 0;
     this.ctaReady = false;
@@ -65,6 +68,7 @@ export class YaldaUI {
 
       scrollCue: $('#scroll-cue'),
       scrollNext: $('#scroll-next'),
+      soundHint: $('#sound-hint'),
       dawn: $('#dawn'),
 
       copy4: $('[data-copy="scene-4"]'),
@@ -172,7 +176,8 @@ export class YaldaUI {
     };
     this._onFirstGesture = (event) => {
       if (event && event.target && event.target.closest && event.target.closest('#sound-toggle')) return;
-      this._startAudioOnce();
+      this._startAudioOnce(event ? event.type : '');
+      this._updateSoundHint();
     };
 
     this.dom.soundToggle.addEventListener('click', this._onSoundClick);
@@ -191,26 +196,69 @@ export class YaldaUI {
     window.addEventListener('touchend', this._onTouchEnd, { passive: true });
     window.addEventListener('touchcancel', this._onTouchEnd, { passive: true });
 
-    // Audio begins on the first intentional gesture (scroll, tap or key).
-    ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach((type) => {
+    // Audio tries to play on load; if the browser blocks it, the first
+    // activation gesture (tap, click or key) unlocks it with sound on.
+    // wheel/scroll/touchmove are added too: some browsers allow them to
+    // resume audio, and if not they still retry until a real gesture lands.
+    this._firstGestureTypes = [
+      'pointerdown',
+      'mousedown',
+      'mouseup',
+      'pointerup',
+      'touchstart',
+      'touchmove',
+      'touchend',
+      'click',
+      'keydown',
+      'wheel',
+      'scroll',
+    ];
+    this._firstGestureTypes.forEach((type) => {
       window.addEventListener(type, this._onFirstGesture, { passive: true });
     });
   }
 
-  _startAudioOnce() {
-    if (this.audioStarted) return;
+  _audioRunning() {
+    return Boolean(this.audio && this.audio.started && this.audio.ctx && this.audio.ctx.state === 'running');
+  }
+
+  _startAudioOnce(type = '') {
+    if (!this.audio || !this.audio.supported) return Promise.resolve();
+    if (!this.audio.enabled) return Promise.resolve();
+    // Retry on later gestures until the context is actually running.
+    if (this._audioRunning()) return Promise.resolve();
+    // Non-activation events (wheel, scroll, touchmove) can fire in bursts;
+    // throttle those retries, but never throttle a real tap or click.
+    const passive = type === 'wheel' || type === 'scroll' || type === 'touchmove';
+    const now = performance.now();
+    if (passive && now - this._audioRetryAt < 160) return Promise.resolve();
+    this._audioRetryAt = now;
     this.audioStarted = true;
-    if (!this.audio || !this.audio.supported) return;
     // Do not burst past sound cues when audio unlocks mid-story.
     this._syncCueStateForProgress();
-    this.audio
+    return this.audio
       .start()
       .then(() => {
         this.syncSound();
+        this._updateSoundHint();
         // A single soft opening accent for visitors who unlock at the start.
-        if ((this.progress || 0) < 0.06 && this.audio) this.audio.chime('open');
+        if (!this._openChimed && this.progress < 0.06 && this._audioRunning()) {
+          this._openChimed = true;
+          this.audio.chime('open');
+        }
       })
       .catch(() => {});
+  }
+
+  /** Show a Persian hint on the first screen while sound is still blocked. */
+  _updateSoundHint() {
+    const hint = this.dom.soundHint;
+    if (!hint) return;
+    const blocked = Boolean(this.audio && this.audio.supported && this.audio.enabled && !this._audioRunning());
+    const visible = blocked && this.ready && !this.isOpen;
+    if (visible === this.soundHintVisible) return;
+    this.soundHintVisible = visible;
+    hint.classList.toggle('is-visible', visible);
   }
 
   /** Mark already-passed scene cues as fired so they do not replay on unlock. */
@@ -352,6 +400,13 @@ export class YaldaUI {
     this.ready = true;
     this.dom.html.classList.remove('is-loading', 'is-locked');
     document.body.classList.add('is-started');
+    // Sound is on by default: try to play right away. If the browser's
+    // autoplay policy blocks it, the first tap, click, key or scroll unlocks
+    // it with sound on, and a Persian hint stays on the first screen.
+    if (this.audio && this.audio.enabled) {
+      this._startAudioOnce();
+    }
+    this._updateSoundHint();
   }
 
   /* ---------------------------------------------------------------------- */
@@ -368,19 +423,19 @@ export class YaldaUI {
     button.setAttribute('aria-pressed', String(on));
     button.setAttribute('aria-label', on ? 'خاموش کردن صدا' : 'روشن کردن صدا');
     button.title = on ? 'صدا روشن است' : 'صدا خاموش است';
+    this._updateSoundHint();
   }
 
   _handleSound() {
     if (!this.audio || !this.audio.supported) return;
-    if (!this.audioStarted) {
-      // First press on the sound button: unlock the context but keep it muted.
-      this._startAudioOnce();
-      this.audio.setEnabled(false);
-      this.syncSound();
-      return;
-    }
-    this.audio.toggle();
+    const enable = !this.audio.enabled;
+    const wasRunning = Boolean(this.audio.started && this.audio.ctx && this.audio.ctx.state === 'running');
+    this.audio.setEnabled(enable);
     this.syncSound();
+    if (!enable) return;
+    // Unmuted: start or resume the sound inside this click gesture.
+    if (wasRunning) this.audio.chime('ui');
+    this._startAudioOnce();
   }
 
   /* ---------------------------------------------------------------------- */
@@ -561,6 +616,9 @@ export class YaldaUI {
       this.dom.scrollCue.classList.toggle('is-visible', cueShouldShow);
     }
 
+    // First-screen hint: touch/scroll to start blocked audio.
+    this._updateSoundHint();
+
     // Persistent corner scroll guidance (hidden in reading view and at the end)
     const cornerShouldShow = this.ready && !this.isOpen && p < 0.965;
     if (cornerShouldShow !== this.cornerVisible) {
@@ -625,7 +683,7 @@ export class YaldaUI {
     window.removeEventListener('touchcancel', this._onTouchEnd);
     window.clearTimeout(this._drawLockTimer);
     window.clearTimeout(this._pageSoundTimer);
-    ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach((type) => {
+    (this._firstGestureTypes || []).forEach((type) => {
       window.removeEventListener(type, this._onFirstGesture);
     });
   }
