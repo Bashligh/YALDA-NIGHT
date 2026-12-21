@@ -88,6 +88,13 @@ export class YaldaScene {
     this.book.setFortune(null);
   }
 
+  /** Scroll the internal reading area of one fortune page. delta is in CSS pixels. */
+  scrollFortune(deltaCss, side) {
+    if (!this.fortune) return false;
+    const factor = Math.max(0.05, this.book.cssPerCanvas || 0.4);
+    return this.book.scrollFortune(deltaCss / factor, side);
+  }
+
   _bindPointer() {
     if (this.quality.coarse || this.quality.reducedMotion) return;
 
@@ -170,7 +177,8 @@ export class YaldaScene {
     // viewport width, so it is centred instead of zooming into one page.
     const visibleWidth = 2 * z * tanHalfFov * aspect;
     const fitScale = (visibleWidth * 0.9) / (2 * this.book.W);
-    this.book.update(p, time, { reading, compact: this.compact, fitScale });
+    const pixelsPerWorld = this.height / Math.max(0.001, 2 * z * tanHalfFov);
+    this.book.update(p, time, { reading, compact: this.compact, fitScale, pixelsPerWorld });
 
     // --- Pointer smoothing (frame-rate independent enough for gentle parallax)
     const follow = 1 - Math.pow(0.0015, 1 / 60);

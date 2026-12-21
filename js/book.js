@@ -7,6 +7,7 @@
  * a soft additive glow. All cover/page artwork is drawn into canvases at boot.
  */
 import { smoothstep, smootherstep, clamp01, lerp } from './particles.js';
+import { FortunePagePainter } from './fortune-page.js';
 
 const TAU = Math.PI * 2;
 
@@ -637,125 +638,6 @@ function createBlankPageTexture(THREE) {
   return texture;
 }
 
-/** Break Persian text into lines that fit maxWidth (splits on spaces). */
-function wrapLines(ctx, text, maxWidth) {
-  const words = String(text || '').split(/\s+/).filter(Boolean);
-  const lines = [];
-  let line = '';
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-/** Draw a fortune onto a 800×1024 book page canvas. */
-function drawFortunePage(ctx, fortune, compact = false) {
-  const width = 800;
-  const height = 1024;
-  const cx = width / 2;
-
-  paperBase(ctx, width, height, 0x51de1, 'right');
-  drawPageFrame(ctx, 'rgba(144,96,50,0.34)');
-
-  const inkMain = '#46201f';
-  const inkSoft = 'rgba(92,56,40,0.82)';
-  const inkGold = 'rgba(148,100,52,0.86)';
-
-  text(ctx, fortune.title || 'فال حافظ', cx, compact ? 96 : 130, { size: compact ? 42 : 44, weight: 700, color: inkMain });
-  divider(ctx, cx, compact ? 140 : 190, compact ? 164 : 164, inkGold);
-
-  // Poem text: RTL, comfortable size, auto-fitted so no line is ever cut off.
-  // The compact page uses larger type and wider margins because the whole
-  // open book is shown at once on a phone, making each page smaller on screen.
-  const poemTop = compact ? 170 : 244;
-  const poemBottom = compact ? 620 : 808;
-  const maxWidth = compact ? 672 : 608;
-  const rightX = compact ? 736 : 706;
-  let poemSize = compact ? 54 : 42;
-  const poemMin = compact ? 34 : 24;
-  const poemLeading = compact ? 1.58 : 1.78;
-  let poemLines = [];
-  let poemLineHeight = 0;
-  do {
-    ctx.save();
-    ctx.font = `500 ${poemSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-    poemLines = wrapLines(ctx, fortune.text || '', maxWidth);
-    ctx.restore();
-    poemLineHeight = Math.round(poemSize * poemLeading);
-    if (poemLines.length * poemLineHeight <= poemBottom - poemTop) break;
-    poemSize -= 2;
-  } while (poemSize > poemMin);
-
-  ctx.save();
-  ctx.font = `500 ${poemSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-  ctx.fillStyle = inkMain;
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  const blockHeight = poemLines.length * poemLineHeight;
-  const leadIn = Math.min(compact ? 18 : 40, Math.max(0, (poemBottom - poemTop - blockHeight) * (compact ? 0.1 : 0.18)));
-  let y = poemTop + leadIn + poemLineHeight * 0.5;
-  for (const line of poemLines) {
-    ctx.fillText(line, rightX, y);
-    y += poemLineHeight;
-  }
-  ctx.restore();
-
-  // Interpretation under the poem, auto-fitted too.
-  const meaning = (fortune.interpretation || '').trim();
-  const meaningTop = Math.max(y + (compact ? 16 : 24), compact ? 566 : 616);
-  const meaningBottom = compact ? 904 : 922;
-  const meaningMaxWidth = compact ? 636 : 556;
-  if (meaning) {
-    let size = compact ? 50 : 30;
-    const meaningMin = compact ? 28 : 20;
-    let mLines = [];
-    let mLine = 0;
-    do {
-      ctx.save();
-      ctx.font = `${compact ? 500 : 400} ${size}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-      mLines = wrapLines(ctx, meaning, meaningMaxWidth);
-      ctx.restore();
-      mLine = Math.round(size * (compact ? 1.56 : 1.85));
-      if (mLines.length * mLine <= meaningBottom - meaningTop) break;
-      size -= 2;
-    } while (size > meaningMin);
-
-    ctx.save();
-    ctx.font = `${compact ? 500 : 400} ${size}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-    ctx.fillStyle = compact ? '#543026' : inkSoft;
-    ctx.direction = 'rtl';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    let my = meaningTop + mLine * 0.5;
-    // thin accent rule beside the interpretation
-    const ruleX = compact ? 750 : 722;
-    ctx.strokeStyle = 'rgba(170,110,58,0.55)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(ruleX, my - mLine * 0.38);
-    ctx.lineTo(ruleX, Math.min(meaningBottom + 8, my + (mLines.length - 1) * mLine + mLine * 0.38));
-    ctx.stroke();
-    for (const line of mLines) {
-      if (my > meaningBottom + 2) break;
-      ctx.fillText(line, rightX, my);
-      my += mLine;
-    }
-    ctx.restore();
-  }
-
-  sparkle(ctx, cx, compact ? 958 : 956, 12, inkGold, 0.8);
-  sparkle(ctx, cx - 30, compact ? 958 : 956, 5, inkGold, 0.5);
-  sparkle(ctx, cx + 30, compact ? 958 : 956, 5, inkGold, 0.5);
-}
-
 function createGlowTexture(THREE) {
   const size = 256;
   const canvas = makeCanvas(size, size);
@@ -810,16 +692,21 @@ export class CosmicBook {
     const pageTextureRight = createPageTexture(THREE, 'right');
     const blankPageTexture = createBlankPageTexture(THREE);
     this.defaultRightTexture = pageTextureRight;
+    this.defaultLeftTexture = pageTextureLeft;
     this.textures = [coverTexture, pageTextureLeft, pageTextureRight, blankPageTexture];
 
-    // Reusable canvas/texture for rendering a chosen fortune onto the page.
-    this.fortuneCanvas = makeCanvas(800, 1024);
-    this.fortuneTexture = new THREE.CanvasTexture(this.fortuneCanvas);
-    this.fortuneTexture.colorSpace = THREE.SRGBColorSpace;
-    this.fortuneTexture.generateMipmaps = false;
-    this.fortuneTexture.minFilter = THREE.LinearFilter;
-    this.fortuneTexture.magFilter = THREE.LinearFilter;
-    this.fortuneTexture.anisotropy = 8;
+    // Two reusable page canvases: right = poem, left = interpretation.
+    this.pagePainter = new FortunePagePainter();
+    this.fortuneTexLeft = new THREE.CanvasTexture(this.pagePainter.leftCanvas);
+    this.fortuneTexRight = new THREE.CanvasTexture(this.pagePainter.rightCanvas);
+    [this.fortuneTexLeft, this.fortuneTexRight].forEach((texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.generateMipmaps = false;
+      texture.minFilter = THREE.LinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.anisotropy = 8;
+    });
+    this.cssPerCanvas = 0.4;
 
     const paper = new THREE.MeshStandardMaterial({
       color: 0xe0cdaf,
@@ -1001,16 +888,32 @@ export class CosmicBook {
     // Kept for a consistent stage interface; the book uses standard materials.
   }
 
-  /** Paint the fortune onto the reusable right-page texture. */
+  /** Paint the fortune onto the reusable left (interpretation) and right (poem) page textures. */
   _applyFortune(fortune, compact = this.compact) {
     this.fortune = fortune || null;
     this._fortuneCompact = compact;
-    const ctx = this.fortuneCanvas.getContext('2d');
-    ctx.clearRect(0, 0, 800, 1024);
-    drawFortunePage(ctx, fortune, Boolean(compact));
-    this.fortuneTexture.needsUpdate = true;
-    this.rightPageMat.map = this.fortuneTexture;
+    this.pagePainter.setFortune(this.fortune, Boolean(compact));
+    if (!this.fortune) {
+      this.rightPageMat.map = this.defaultRightTexture;
+      this.leftPageMat.map = this.defaultLeftTexture;
+    } else {
+      this.rightPageMat.map = this.fortuneTexRight;
+      this.leftPageMat.map = this.fortuneTexLeft;
+      this.fortuneTexLeft.needsUpdate = true;
+      this.fortuneTexRight.needsUpdate = true;
+    }
     this.rightPageMat.needsUpdate = true;
+    this.leftPageMat.needsUpdate = true;
+  }
+
+  /** Scroll the internal reading area of one page (canvas pixels). */
+  scrollFortune(deltaCanvasPx, side) {
+    if (!this.fortune) return false;
+    const key = side === 'left' ? 'left' : 'right';
+    if (!this.pagePainter.scrollBy(key, deltaCanvasPx)) return false;
+    const texture = key === 'left' ? this.fortuneTexLeft : this.fortuneTexRight;
+    texture.needsUpdate = true;
+    return true;
   }
 
   /**
@@ -1019,16 +922,13 @@ export class CosmicBook {
    */
   setFortune(fortune) {
     if (!fortune) {
-      this.fortune = null;
-      this._fortuneCompact = undefined;
+      this._applyFortune(null);
       this.pendingFortune = null;
       this.turning = false;
       this.turnPending = false;
       this.turnT = 0;
       this.turnApplied = false;
       this.turnPivot.visible = false;
-      this.rightPageMat.map = this.defaultRightTexture;
-      this.rightPageMat.needsUpdate = true;
       return;
     }
     if (this.reducedMotion) {
@@ -1108,6 +1008,8 @@ export class CosmicBook {
 
     this.group.visible = true;
     this.group.scale.setScalar(scale);
+    const pixelsPerWorld = options.pixelsPerWorld || 100;
+    this.cssPerCanvas = (scale * this.H * 0.93 * pixelsPerWorld) / 1024;
     this.group.position.set(
       -W * 0.24 * (1 - openEase),
       0.07 * Math.sin(t * 0.5) * appear * (1 - reading) + 0.24 * disappear,
@@ -1171,7 +1073,8 @@ export class CosmicBook {
     this.ribbonMat.dispose();
     this.glowMat.dispose();
     this.bandMaterial.dispose();
-    this.fortuneTexture.dispose();
+    this.fortuneTexLeft.dispose();
+    this.fortuneTexRight.dispose();
     this.textures.forEach((texture) => texture.dispose());
   }
 }

@@ -25,8 +25,9 @@ export const CONFIG = {
   },
 
   /**
-   * همراهان تجربه — فقط سه همراه فعلی.
+   * همکاران تجربه — فقط سه همکار فعلی.
    * logo: مسیر فایل لوگوی محلی یا '' برای نمایش تایپوگرافیک تمیز.
+   * url: نشانی رسمی تلگرام هر مجموعه (برای پیوند لوگو و نام).
    */
   associations: {
     ayandeh: {
@@ -35,6 +36,7 @@ export const CONFIG = {
       subtitle: '',
       dir: 'rtl',
       logo: 'ASA.png',
+      url: 'https://t.me/SUMS_AYANDEH',
     },
     astronomy: {
       enabled: true,
@@ -42,13 +44,15 @@ export const CONFIG = {
       subtitle: '',
       dir: 'rtl',
       logo: 'astronomy.png',
+      url: 'https://t.me/Sums_Astronomy',
     },
     davat: {
       enabled: true,
       name: 'نشریه دوات',
       subtitle: '',
       dir: 'rtl',
-      logo: '',
+      logo: 'davat.png',
+      url: 'https://t.me/Davat_sums',
     },
   },
 

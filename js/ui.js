@@ -12,15 +12,15 @@ import { FORTUNES, pickFortune } from './fortunes.js';
 import { clamp01, smootherstep } from './particles.js';
 
 export class YaldaUI {
-  constructor(config, quality, audio, callbacks = {}) {
+  constructor(config, quality, audio, callbacks = {}, fortunes = FORTUNES) {
     this.config = config;
     this.quality = quality;
     this.audio = audio;
     this.callbacks = callbacks;
     this.reduced = Boolean(quality.reducedMotion);
 
-    this.fortunes = FORTUNES;
-    this.byId = new Map(FORTUNES.map((item) => [item.id, item]));
+    this.fortunes = Array.isArray(fortunes) ? fortunes : FORTUNES;
+    this.byId = new Map(this.fortunes.map((item) => [item.id, item]));
 
     this.ready = false;
     this.replaying = false;
@@ -38,6 +38,10 @@ export class YaldaUI {
     this.ctaReady = false;
     this.inScene4 = false;
     this.audioStarted = false;
+    this.progress = 0;
+    this.cornerVisible = false;
+    this.cueState = { pomegranate: false, transition: false, cosmic: false, sunrise: false };
+    this._pageSoundTimer = 0;
 
     this._cacheDom();
     this._renderBrands();
@@ -56,6 +60,7 @@ export class YaldaUI {
       finalReplay: $('#final-replay'),
 
       scrollCue: $('#scroll-cue'),
+      scrollNext: $('#scroll-next'),
       dawn: $('#dawn'),
 
       copy4: $('[data-copy="scene-4"]'),
@@ -93,6 +98,16 @@ export class YaldaUI {
       item.className = 'brand';
       item.dataset.association = assoc.key;
 
+      // Logo + name form one coherent clickable target when a URL exists.
+      const link = document.createElement(assoc.url ? 'a' : 'div');
+      link.className = 'brand__link';
+      if (assoc.url) {
+        link.href = assoc.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.dataset.association = assoc.key;
+      }
+
       if (assoc.logo) {
         const img = document.createElement('img');
         img.className = 'brand__logo';
@@ -108,7 +123,7 @@ export class YaldaUI {
           item.classList.remove('has-logo');
         }, { once: true });
         img.src = assoc.logo;
-        item.appendChild(img);
+        link.appendChild(img);
       }
 
       const text = document.createElement('span');
@@ -128,7 +143,8 @@ export class YaldaUI {
         text.appendChild(sub);
       }
 
-      item.appendChild(text);
+      link.appendChild(text);
+      item.appendChild(link);
       list.appendChild(item);
     });
   }
@@ -139,6 +155,13 @@ export class YaldaUI {
     this._onCtaClick = () => this.drawFortune();
     this._onAnotherClick = () => this.drawFortune();
     this._onBackClick = () => this.closeFortune();
+    this._onScrollNextClick = () => this._scrollToNext();
+    this._onWheel = (event) => this._handlePageWheel(event);
+    this._onTouchStart = (event) => this._handlePageTouchStart(event);
+    this._onTouchMove = (event) => this._handlePageTouchMove(event);
+    this._onTouchEnd = () => {
+      this._touch = null;
+    };
     this._onKeyDown = (event) => {
       if (event.key === 'Escape' && this.isOpen) {
         event.preventDefault();
@@ -156,7 +179,15 @@ export class YaldaUI {
     this.dom.cta.addEventListener('click', this._onCtaClick);
     this.dom.anotherFortune.addEventListener('click', this._onAnotherClick);
     this.dom.fortuneBack.addEventListener('click', this._onBackClick);
+    if (this.dom.scrollNext) this.dom.scrollNext.addEventListener('click', this._onScrollNextClick);
     document.addEventListener('keydown', this._onKeyDown);
+
+    // Internal page reading scroll while a fortune is open (does not move the book).
+    window.addEventListener('wheel', this._onWheel, { passive: false });
+    window.addEventListener('touchstart', this._onTouchStart, { passive: true });
+    window.addEventListener('touchmove', this._onTouchMove, { passive: false });
+    window.addEventListener('touchend', this._onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', this._onTouchEnd, { passive: true });
 
     // Audio begins on the first intentional gesture (scroll, tap or key).
     ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach((type) => {
@@ -168,7 +199,85 @@ export class YaldaUI {
     if (this.audioStarted) return;
     this.audioStarted = true;
     if (!this.audio || !this.audio.supported) return;
+    // Do not burst past sound cues when audio unlocks mid-story.
+    this._syncCueStateForProgress();
     this.audio.start().then(() => this.syncSound()).catch(() => {});
+  }
+
+  /** Mark already-passed scene cues as fired so they do not replay on unlock. */
+  _syncCueStateForProgress() {
+    const p = this.progress || 0;
+    this.cueState.pomegranate = p >= 0.13;
+    this.cueState.transition = p >= 0.4;
+    this.cueState.cosmic = p >= 0.56;
+    this.cueState.sunrise = p >= 0.845;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Scroll guidance (persistent corner hint)                               */
+  /* ---------------------------------------------------------------------- */
+
+  _scrollToNext() {
+    if (!this.ready || this.isOpen) return;
+    const p = clamp01(this.progress || 0);
+    const waypoints = [0.14, 0.28, 0.48, 0.69, 0.94];
+    let target = waypoints.find((point) => point > p + 0.015);
+    if (target === undefined) target = 0.995;
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const top = Math.round(maxScroll * target);
+    if (Math.abs(window.scrollY - top) < 2) return;
+    window.scrollTo({ top, behavior: this.reduced ? 'auto' : 'smooth' });
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Internal page scrolling (fortune reading area)                         */
+  /* ---------------------------------------------------------------------- */
+
+  _pageSideAt(clientX) {
+    return clientX < window.innerWidth / 2 ? 'left' : 'right';
+  }
+
+  _scrollFortunePage(deltaCss, side) {
+    if (typeof this.callbacks.onFortuneScroll !== 'function') return false;
+    return Boolean(this.callbacks.onFortuneScroll(deltaCss, side));
+  }
+
+  _handlePageWheel(event) {
+    if (!this.isOpen || event.ctrlKey) return;
+    if (event.target && event.target.closest && event.target.closest('.fortune-controls, .topbar, a, button')) return;
+    const delta = event.deltaY;
+    if (!delta) return;
+    const side = this._pageSideAt(event.clientX);
+    if (this._scrollFortunePage(delta, side)) event.preventDefault();
+  }
+
+  _handlePageTouchStart(event) {
+    if (!this.isOpen || !event.touches || event.touches.length !== 1) return;
+    const target = event.target;
+    if (target && target.closest && target.closest('.fortune-controls, .topbar, a, button')) return;
+    const touch = event.touches[0];
+    this._touch = { x: touch.clientX, y: touch.clientY, lastY: touch.clientY, side: this._pageSideAt(touch.clientX), axis: null };
+  }
+
+  _handlePageTouchMove(event) {
+    if (!this.isOpen || !this._touch || !event.touches || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - this._touch.x;
+    const dy = touch.clientY - this._touch.y;
+    if (this._touch.axis === null) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      this._touch.axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
+    }
+    if (this._touch.axis !== 'y') return;
+    const step = this._touch.lastY - touch.clientY;
+    if (!step) return;
+    if (this._scrollFortunePage(step * 2.4, this._touch.side)) {
+      this._touch.lastY = touch.clientY;
+      event.preventDefault();
+    } else {
+      // At the page edge: let the normal story scroll continue.
+      this._touch = null;
+    }
   }
 
   _setControlsVisible(visible) {
@@ -210,7 +319,10 @@ export class YaldaUI {
   _handleSound() {
     if (!this.audio || !this.audio.supported) return;
     if (!this.audioStarted) {
+      // First press on the sound button: unlock the context but keep it muted.
       this._startAudioOnce();
+      this.audio.setEnabled(false);
+      this.syncSound();
       return;
     }
     this.audio.toggle();
@@ -249,8 +361,15 @@ export class YaldaUI {
     this.cueVisible = false;
     window.clearTimeout(this._drawLockTimer);
     this._drawLockTimer = 0;
+    window.clearTimeout(this._pageSoundTimer);
+    this._pageSoundTimer = 0;
     this.drawLocked = false;
+    this._touch = null;
     this.dom.scrollCue.classList.remove('is-visible');
+    this.cornerVisible = false;
+    if (this.dom.scrollNext) this.dom.scrollNext.classList.remove('is-visible');
+    this.cueState = { pomegranate: false, transition: false, cosmic: false, sunrise: false };
+    if (this.audio) this.audio.resetEvents();
   }
 
   /* ---------------------------------------------------------------------- */
@@ -304,7 +423,16 @@ export class YaldaUI {
     if (!wasOpen) {
       this._focusControl(this.dom.anotherFortune);
     }
-    if (this.audio) this.audio.chime('fortune');
+    if (this.audio) {
+      if (!wasOpen) this.audio.chime('book');
+      this.audio.chime('fortune');
+      // Paper page-turn sound synced with the leaf animation in the book.
+      window.clearTimeout(this._pageSoundTimer);
+      this._pageSoundTimer = window.setTimeout(() => {
+        this._pageSoundTimer = 0;
+        if (this.isOpen && this.audio) this.audio.chime('page');
+      }, this.reduced ? 60 : wasOpen ? 60 : 340);
+    }
   }
 
   /** Leave the reading view; the book returns to its closed/overview state. */
@@ -340,6 +468,7 @@ export class YaldaUI {
 
   tick(progress) {
     const p = clamp01(progress);
+    this.progress = p;
     const { bookReady, scene4End } = this.config.story;
 
     // Dawn layer fades in through Scene 5; the sun lifts from behind the
@@ -363,6 +492,16 @@ export class YaldaUI {
       this.dom.scrollCue.classList.toggle('is-visible', cueShouldShow);
     }
 
+    // Persistent corner scroll guidance (hidden in reading view and at the end)
+    const cornerShouldShow = this.ready && !this.isOpen && p < 0.965;
+    if (cornerShouldShow !== this.cornerVisible) {
+      this.cornerVisible = cornerShouldShow;
+      if (this.dom.scrollNext) this.dom.scrollNext.classList.toggle('is-visible', cornerShouldShow);
+    }
+
+    // Event-driven scene sound cues with hysteresis (no retrigger on small scrolls)
+    this._updateSceneCues(p);
+
     // CTA availability and scene-4 focus window
     const ready = p >= bookReady && p < scene4End;
     if (ready !== this.ctaReady) {
@@ -378,6 +517,23 @@ export class YaldaUI {
     }
   }
 
+  _updateSceneCues(p) {
+    const cues = [
+      { key: 'pomegranate', at: 0.13, back: 0.09, kind: 'pomegranate' },
+      { key: 'transition', at: 0.4, back: 0.36, kind: 'transition' },
+      { key: 'cosmic', at: 0.56, back: 0.52, kind: 'cosmic' },
+      { key: 'sunrise', at: 0.845, back: 0.81, kind: 'sunrise' },
+    ];
+    for (const cue of cues) {
+      if (p < cue.back) {
+        this.cueState[cue.key] = false;
+      } else if (p >= cue.at && !this.cueState[cue.key]) {
+        this.cueState[cue.key] = true;
+        if (this.audio) this.audio.chime(cue.kind);
+      }
+    }
+  }
+
   destroy() {
     this.dom.soundToggle.removeEventListener('click', this._onSoundClick);
     this.dom.replayBtn.removeEventListener('click', this._onReplayClick);
@@ -386,7 +542,14 @@ export class YaldaUI {
     this.dom.anotherFortune.removeEventListener('click', this._onAnotherClick);
     this.dom.fortuneBack.removeEventListener('click', this._onBackClick);
     document.removeEventListener('keydown', this._onKeyDown);
+    if (this.dom.scrollNext) this.dom.scrollNext.removeEventListener('click', this._onScrollNextClick);
+    window.removeEventListener('wheel', this._onWheel);
+    window.removeEventListener('touchstart', this._onTouchStart);
+    window.removeEventListener('touchmove', this._onTouchMove);
+    window.removeEventListener('touchend', this._onTouchEnd);
+    window.removeEventListener('touchcancel', this._onTouchEnd);
     window.clearTimeout(this._drawLockTimer);
+    window.clearTimeout(this._pageSoundTimer);
     ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach((type) => {
       window.removeEventListener(type, this._onFirstGesture);
     });

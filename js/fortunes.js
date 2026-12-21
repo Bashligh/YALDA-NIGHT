@@ -1,80 +1,54 @@
 /**
- * داده‌ی فال‌ها — تنها فایلی که برای جایگزینی متن‌ها باید ویرایش شود.
+ * داده‌ی فال‌ها از فایل `fortunes.json` در ریشه‌ی پروژه بارگذاری می‌شود.
  *
- * هر فال سه بخش دارد:
- *   id             شناسه‌ی یکتا (برای ذخیره‌سازی نشست هم استفاده می‌شود)
- *   title          عنوان فال
- *   text           متن اصلی فال
- *   interpretation توضیح کوتاه و اختیاری (اگر خالی باشد نمایش داده نمی‌شود)
+ * ساختار هر ورودی در fortunes.json:
+ *   id             شناسه‌ی یکتا
+ *   poem           شعر حافظ (عیناً؛ خط‌ها و فاصله‌ها حفظ می‌شوند)
+ *   interpretation تعبیر فال (عیناً)
  *
- * متن‌های زیر عمداً جای‌نگهدار هستند و شعر حافظ یا هیچ متن واقعی دیگری نیستند.
+ * برای ویرایش متن‌ها فقط همان فایل fortunes.json را تغییر دهید.
  */
-export const FORTUNES = [
-  {
-    id: 'FORTUNE_01',
-    title: 'فالِ نخست',
-    text: 'متن جای‌نگهدار فال نخست (FORTUNE_01). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال نخست؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_02',
-    title: 'فالِ دوم',
-    text: 'متن جای‌نگهدار فال دوم (FORTUNE_02). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال دوم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_03',
-    title: 'فالِ سوم',
-    text: 'متن جای‌نگهدار فال سوم (FORTUNE_03). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال سوم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_04',
-    title: 'فالِ چهارم',
-    text: 'متن جای‌نگهدار فال چهارم (FORTUNE_04). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال چهارم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_05',
-    title: 'فالِ پنجم',
-    text: 'متن جای‌نگهدار فال پنجم (FORTUNE_05). این متن کمی بلندتر است تا خوانایی کارت را در حالت‌های مختلف بسنجد. این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال پنجم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_06',
-    title: 'فالِ ششم',
-    text: 'متن جای‌نگهدار فال ششم (FORTUNE_06). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال ششم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_07',
-    title: 'فالِ هفتم',
-    text: 'متن جای‌نگهدار فال هفتم (FORTUNE_07). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال هفتم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_08',
-    title: 'فالِ هشتم',
-    text: 'متن جای‌نگهدار فال هشتم (FORTUNE_08). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال هشتم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_09',
-    title: 'فالِ نهم',
-    text: 'متن جای‌نگهدار فال نهم (FORTUNE_09). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال نهم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-  {
-    id: 'FORTUNE_10',
-    title: 'فالِ دهم',
-    text: 'متن جای‌نگهدار فال دهم (FORTUNE_10). این عبارت نمونه است و به‌زودی با متن نهایی جایگزین می‌شود.',
-    interpretation: 'تفسیر کوتاهِ نمونه برای فال دهم؛ این بخش را می‌توانید حفظ، ویرایش یا خالی بگذارید.',
-  },
-];
+
+/** @type {Array<{id: (string|number), title: string, text: string, interpretation: string}>} */
+export const FORTUNES = [];
+
+/**
+ * بارگذاری و نگاشت ورودی‌های fortunes.json به شکل داخلی.
+ * هیچ متنی بازنویسی، خلاصه یا حذف نمی‌شود.
+ * @param {string} url
+ */
+export async function loadFortunes(url = 'fortunes.json') {
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    const entries = Array.isArray(data)
+      ? data
+      : Array.isArray(data && data.fortunes)
+        ? data.fortunes
+        : [];
+
+    const mapped = entries
+      .filter((entry) => entry && typeof entry.poem === 'string')
+      .map((entry, index) => ({
+        id: entry.id !== undefined && entry.id !== null ? entry.id : `fortune-${index + 1}`,
+        title: typeof entry.title === 'string' && entry.title ? entry.title : 'فال حافظ',
+        text: entry.poem,
+        interpretation: typeof entry.interpretation === 'string' ? entry.interpretation : '',
+      }));
+
+    FORTUNES.length = 0;
+    FORTUNES.push(...mapped);
+    return mapped;
+  } catch (error) {
+    console.warn('بارگذاری fortunes.json ممکن نشد:', error);
+    return [];
+  }
+}
 
 /**
  * انتخاب یک فال تصادفی که در صورت امکان با فال قبلی یکی نباشد.
- * @param {string|null} previousId شناسه‌ی فال قبلی
+ * @param {string|number|null} previousId شناسه‌ی فال قبلی
  * @param {() => number} random تابع تصادفی (برای آزمون قابل جایگزینی است)
  * @param {Array} list فهرست فال‌ها
  */

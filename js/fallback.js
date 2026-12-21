@@ -22,6 +22,7 @@ import {
   clamp01,
   lerp,
 } from './particles.js';
+import { FortunePagePainter } from './fortune-page.js';
 
 const TAU = Math.PI * 2;
 const BODY_Y = -0.14;
@@ -79,6 +80,9 @@ export class FallbackScene {
     this.reading = 0;
     this.readingTarget = 0;
     this._lastTime = 0;
+    this.pagePainter = new FortunePagePainter();
+    this._fortuneCompact = undefined;
+    this.cssPerCanvas = 0.4;
     this._buildModel();
     this.setViewport(window.innerWidth, window.innerHeight);
   }
@@ -92,6 +96,8 @@ export class FallbackScene {
       this.turnT = 0;
       this.turnApplied = false;
       this.readingTarget = 0;
+      this._fortuneCompact = this.compact;
+      this.pagePainter.setFortune(null, this.compact);
       return;
     }
     this.readingTarget = 1;
@@ -100,6 +106,8 @@ export class FallbackScene {
       this.pendingFortune = null;
       this.turning = false;
       this.turnPending = false;
+      this._fortuneCompact = this.compact;
+      this.pagePainter.setFortune(fortune, this.compact);
       return;
     }
     this.pendingFortune = fortune;
@@ -111,6 +119,13 @@ export class FallbackScene {
 
   clearFortune() {
     this.setFortune(null);
+  }
+
+  /** Scroll the internal reading area of one fortune page. delta is in CSS pixels. */
+  scrollFortune(deltaCss, side) {
+    if (!this.fortune) return false;
+    const factor = Math.max(0.05, this.cssPerCanvas || 0.3);
+    return this.pagePainter.scrollBy(side, deltaCss / factor);
   }
 
   _buildModel() {
@@ -310,6 +325,7 @@ export class FallbackScene {
     this.h = Math.max(1, height);
     this.compact = isCompactLayout(this.w, this.h);
     this.zKeys = this.compact ? Z_COMPACT : Z_WIDE;
+    if (this.pagePainter) this.pagePainter.setCompact(this.compact);
     this.dpr = Math.min(window.devicePixelRatio || 1, this.quality.dprMax || 1.5, 1.5);
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
@@ -350,6 +366,8 @@ export class FallbackScene {
         this.turnApplied = true;
         this.fortune = this.pendingFortune;
         this.pendingFortune = null;
+        this._fortuneCompact = this.compact;
+        this.pagePainter.setFortune(this.fortune, this.compact);
       }
       if (this.turnT >= 1) this.turning = false;
     }
@@ -775,6 +793,11 @@ export class FallbackScene {
     const fitScale = ((2 * camZ * Math.tan(21 * DEG) * aspect) * 0.9 / (2 * W)) * (1 - disappear);
     const scale = compact ? baseScale + (fitScale - baseScale) * reading : baseScale * (1 + 0.72 * reading);
     const unit = ppu * scale;
+    this.cssPerCanvas = (unit * H * 0.93) / 1024;
+    if (this.fortune && this._fortuneCompact !== this.compact) {
+      this._fortuneCompact = this.compact;
+      this.pagePainter.setFortune(this.fortune, this.compact);
+    }
 
     const top = -H / 2;
     const bob = Math.sin(t * 0.5) * 0.07 * appear * (1 - reading);
@@ -818,7 +841,8 @@ export class FallbackScene {
       ctx.clip();
       ctx.globalAlpha = pageFade;
       if (this.fortune) {
-        this._fortuneArt(ctx, unit, offsetX, top, W, H, this.fortune);
+        // Right page: the Hafez poem, painted by the shared two-page painter.
+        ctx.drawImage(this.pagePainter.rightCanvas, 0, top, W, H);
       } else {
         this._pageArt(ctx, 0, top, W, H, false);
       }
@@ -883,7 +907,12 @@ export class FallbackScene {
         ctx.beginPath();
         ctx.rect(0.012, top, W - 0.012, H);
         ctx.clip();
-        this._pageArt(ctx, 0, top, W, H, true);
+        if (this.fortune) {
+          // Left page: the interpretation that belongs to the poem on the right.
+          ctx.drawImage(this.pagePainter.leftCanvas, 0, top, W, H);
+        } else {
+          this._pageArt(ctx, 0, top, W, H, true);
+        }
         ctx.restore();
       }
       ctx.restore();
@@ -1048,84 +1077,6 @@ export class FallbackScene {
     ctx.stroke();
 
     this._spark(ctx, 0, 0, R * 0.12, '#f5ddb0');
-    ctx.restore();
-  }
-
-  _wrapLines(ctx, text, maxWidth) {
-    const words = String(text || '').split(/\s+/).filter(Boolean);
-    const lines = [];
-    let line = '';
-    for (const word of words) {
-      const test = line ? `${line} ${word}` : word;
-      if (ctx.measureText(test).width > maxWidth && line) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = test;
-      }
-    }
-    if (line) lines.push(line);
-    return lines;
-  }
-
-  /** Draw the fortune in screen-pixel space, aligned to the right-hand page. */
-  _fortuneArt(ctx, unit, offsetX, top, W, H, fortune) {
-    ctx.save();
-    ctx.scale(1 / unit, 1 / unit);
-    const px0 = offsetX * unit;
-    const py0 = top * unit;
-    const pw = W * unit;
-    const ph = H * unit;
-    const pad = pw * 0.14;
-    const maxWidth = pw - pad * 2;
-    const centerX = px0 + pw / 2;
-    const rightX = px0 + pw - pad;
-
-    ctx.direction = 'rtl';
-    ctx.textBaseline = 'middle';
-
-    // title
-    const titleSize = Math.max(9, pw * (this.compact ? 0.082 : 0.075));
-    ctx.font = `700 ${titleSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-    ctx.fillStyle = '#46201f';
-    ctx.textAlign = 'center';
-    ctx.fillText(fortune.title || 'فال شب یلدا', centerX, py0 + ph * 0.13);
-
-    // divider sparkle
-    this._spark(ctx, centerX, py0 + ph * 0.19, pw * 0.016, 'rgba(148,100,52,0.86)');
-
-    // poem
-    const bodySize = Math.max(9, pw * (this.compact ? 0.076 : 0.072));
-    const lineHeight = bodySize * (this.compact ? 1.62 : 1.75);
-    ctx.font = `500 ${bodySize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-    ctx.fillStyle = '#3a1c1c';
-    ctx.textAlign = 'right';
-    const lines = this._wrapLines(ctx, fortune.text || '', maxWidth);
-    let y = py0 + ph * 0.3;
-    for (const line of lines) {
-      if (y > py0 + ph * 0.72) break;
-      ctx.fillText(line, rightX, y);
-      y += lineHeight;
-    }
-
-    // interpretation
-    const meaning = (fortune.interpretation || '').trim();
-    if (meaning) {
-      const mSize = Math.max(8, pw * (this.compact ? 0.06 : 0.052));
-      const mLine = mSize * 1.85;
-      ctx.font = `400 ${mSize}px "Vazirmatn", "Tahoma", "Segoe UI", sans-serif`;
-      ctx.fillStyle = 'rgba(92,56,40,0.84)';
-      const mLines = this._wrapLines(ctx, meaning, maxWidth * 0.92);
-      let my = y + mLine * 0.5;
-      if (my + (mLines.length - 1) * mLine > py0 + ph * 0.93) {
-        my = Math.max(my, py0 + ph * 0.93 - (mLines.length - 1) * mLine);
-      }
-      for (const line of mLines) {
-        if (my > py0 + ph * 0.94) break;
-        ctx.fillText(line, rightX, my);
-        my += mLine;
-      }
-    }
     ctx.restore();
   }
 

@@ -12,6 +12,7 @@ import { FallbackScene } from './fallback.js';
 import { createStory } from './animations.js';
 import { YaldaUI } from './ui.js';
 import { AmbientAudio } from './audio.js';
+import { loadFortunes } from './fortunes.js';
 
 const root = document.documentElement;
 
@@ -50,6 +51,7 @@ async function boot() {
   applyStoryHeight();
 
   await waitForFonts();
+  const fortunes = await loadFortunes();
 
   const quality = resolveQuality(CONFIG);
   const audio = new AmbientAudio(CONFIG);
@@ -95,6 +97,10 @@ async function boot() {
     onFortuneClear() {
       if (typeof stage.clearFortune === 'function') stage.clearFortune();
     },
+    onFortuneScroll(deltaCss, side) {
+      if (typeof stage.scrollFortune === 'function') return stage.scrollFortune(deltaCss, side);
+      return false;
+    },
     onReplay() {
       // Restart the film without reloading the page.
       story.scrollToTop();
@@ -104,7 +110,7 @@ async function boot() {
     },
   };
 
-  ui = new YaldaUI(CONFIG, quality, audio, callbacks);
+  ui = new YaldaUI(CONFIG, quality, audio, callbacks, fortunes);
 
   /* ---------- Single animation loop ---------- */
   const startTime = performance.now();
